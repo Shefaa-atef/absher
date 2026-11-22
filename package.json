@@ -1,0 +1,22 @@
+{
+  "name": "workspace-root",
+  "private": true,
+  "description": "Monorepo root. The product name lives in env files only (see docs/RENAMING.md).",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "dev:frontend": "npm run dev -w frontend",
+    "dev:backend": "npm run dev -w backend",
+    "build:demo": "npm run build:demo -w frontend",
+    "build:publish": "npm run build:publish -w frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

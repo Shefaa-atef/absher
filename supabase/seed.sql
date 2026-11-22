@@ -1,0 +1,12 @@
+-- Local / dev seed data. Runs after migrations on `supabase db reset` (local only).
+--
+-- Bills need a requester, and profiles are created from auth users, so the easiest order is:
+--   1. Sign up one or two test users through the app (or Supabase dashboard > Authentication)
+--   2. Replace the uuid below with one of their ids and uncomment
+--
+-- insert into public.bills (requester_id, biller_name, category, amount_cents, currency, due_date, story, status)
+-- values
+--   ('00000000-0000-0000-0000-000000000000', 'City Electric', 'electricity', 4500, 'USD', current_date + 10,
+--    'Lost my job last month and the power is about to be cut.', 'open'),
+--   ('00000000-0000-0000-0000-000000000000', 'Metro Water', 'water', 2200, 'USD', current_date + 5,
+--    'Single parent, two kids. Any help means a lot.', 'open');

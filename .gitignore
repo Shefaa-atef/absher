@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+build/
+coverage/
+
+# Env files: secrets stay local. Edition files (.env.demo / .env.publish) hold flags only and ARE committed.
+.env
+.env.local
+.env.*.local
+
+# Supabase CLI local state
+supabase/.branches/
+supabase/.temp/
+
+# Logs / OS / editors
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
