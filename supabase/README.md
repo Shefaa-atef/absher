@@ -12,7 +12,7 @@ seed.sql      dev-only sample data
 | Table | What it holds |
 |---|---|
 | `profiles` | One row per user, created automatically on sign-up |
-| `bills` | Bills posted by requesters: amount (cents), biller, proof, status |
+| `bills` | Bills posted by requesters: biller, public reference and bio, amount, proof, status |
 | `swipes` | One `pass` / `pay` per user per bill, so the deck never repeats a card |
 | `payments` | Money sent toward a bill (several per bill allowed) |
 | `reports` | Users flagging suspicious bills |
@@ -21,8 +21,8 @@ Plus a private Storage bucket `bill-proofs` and the `get_bill_feed()` function t
 
 ## Applying the schema
 
-**Quickest (no tools):** open the Supabase dashboard, go to SQL Editor, paste
-`migrations/20261121000000_initial_schema.sql`, and run it.
+**Quickest (no tools):** open the Supabase dashboard, go to SQL Editor, and run every migration
+in timestamp order, starting with `migrations/20261121000000_initial_schema.sql`.
 
 **With the Supabase CLI** (better once the schema starts changing). Run these from the repo root:
 

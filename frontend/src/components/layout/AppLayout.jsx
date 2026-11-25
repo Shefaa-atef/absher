@@ -1,29 +1,31 @@
-import { lazy, Suspense } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import Navbar from './Navbar.jsx';
 
-// DEMO ONLY: AI agent chat widget.
-// The check reads import.meta.env directly (not appConfig) so Vite can drop
-// the agent code from publish builds entirely.
-const AgentChat =
-  import.meta.env.VITE_FEATURE_AI_AGENT === 'true'
-    ? lazy(() => import('../../features/agent/components/AgentChat.jsx'))
-    : null;
-
 export default function AppLayout() {
+  const { pathname } = useLocation();
+
   return (
     <div className="app-shell">
       <Navbar />
       <main className="app-main">
         <Outlet />
       </main>
-
-      {/* DEMO ONLY */}
-      {AgentChat && (
-        <Suspense fallback={null}>
-          <AgentChat />
-        </Suspense>
+      {pathname !== '/discover' && (
+        <footer className="site-footer">
+          <div className="site-footer-inner">
+            <Link to="/" aria-label="Absher — الرئيسية">
+              <img src="/brand/absher-teal-logo.png" alt="Absher" />
+            </Link>
+            <p>منصة لاكتشاف الفواتير. يتم السداد مباشرة لدى الجهة المصدرة، ولا يستقبل أبشر أي أموال.</p>
+            <div className="site-footer-links">
+              <Link to="/how">كيف يعمل</Link>
+              <Link to="/how#privacy">الخصوصية وشروط النشر</Link>
+              <span>© {new Date().getFullYear()} أبشر</span>
+            </div>
+          </div>
+        </footer>
       )}
+
     </div>
   );
 }

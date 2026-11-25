@@ -1,30 +1,27 @@
-# Renaming the app
+# App identity
 
-The name is **config, not code**. Package names and folders are generic (`frontend`, `backend`,
-`workspace-root`), so a new name only needs these changes:
+The product is named **Absher**. The browser title and API responses read the app name from
+configuration, with Absher as the default. Keep the environment values in sync with that default:
 
-## Required
+## Product name configuration
 
 | Where | What |
 |---|---|
-| `backend/.env` (and `.env.example`) | `APP_NAME=` |
-| `frontend/.env.demo`, `frontend/.env.publish` | `VITE_APP_NAME=`, `VITE_APP_TAGLINE=` |
+| `backend/.env` (and `.env.example`) | `APP_NAME=Absher` |
+| `frontend/.env.demo`, `frontend/.env.publish` | `VITE_APP_NAME=Absher`, `VITE_APP_TAGLINE=` |
 
-That covers:
+These values control:
 
 - the browser tab title (`index.html` reads `%VITE_APP_NAME%`)
-- every place in the UI (through `frontend/src/config/app.config.js`)
-- API responses and logs (through `backend/src/config/index.js`)
-- the AI agent's answers (knowledge files use the `{{APP_NAME}}` placeholder)
+- UI references through `frontend/src/config/app.config.js`
+- API responses and logs through `backend/src/config/index.js`
 
-## Optional / outside the code
+## Repository names
 
-- The root folder name (`Rizqa/`) and the git repo name
-- The Supabase project name (dashboard)
-- The heading in the root `README.md`
-- Domain, logo and favicon in `frontend/public/`
+The workspace folder and GitHub repository name are separate from the product name. They can keep
+their existing names without changing the app's branding.
 
 ## Rule for new code
 
-Never type the name in code or copy. Use `appConfig.name` (frontend), `config.appName` (backend),
-or `{{APP_NAME}}` (agent knowledge files).
+Use `appConfig.name` (frontend) or `config.appName` (backend) instead of repeating the configured
+product name in new UI or copy.

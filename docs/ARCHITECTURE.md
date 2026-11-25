@@ -9,7 +9,6 @@
  Express API (Node.js)
    |-- requireAuth: verifies the token with Supabase
    |-- modules: profiles, bills, swipes, payments
-   |-- modules/agent  (DEMO ONLY: loaded only when FEATURE_AI_AGENT=true)  -->  Claude API
    v
  Supabase Postgres (service-role key, server side only)  + Storage (bill proofs)
 ```
@@ -32,12 +31,19 @@
 | GET | `/api/bills/feed` | yes | Next open bills for the swipe deck (not yet swiped) |
 | GET | `/api/bills/mine` | yes | Bills I posted |
 | POST | `/api/bills/proof-upload-url` | yes | One-time URL for uploading a bill's proof to Storage |
-| POST | `/api/bills` | yes | Post a new bill |
+| POST | `/api/bills` | yes | Post a new bill, including its public payment reference and short bio |
 | GET | `/api/bills/:id` | yes | One bill |
 | POST | `/api/swipes` | yes | Record a swipe `{ billId, direction: "pass" \| "pay" }` |
 | POST | `/api/payments` | yes | Start paying a bill |
 | GET | `/api/payments/mine` | yes | Payments I made |
-| POST | `/api/agent/chat` | no | **Demo only.** Ask the AI agent about the project |
+
+## Future AI scope
+
+There is no chatbot or AI API in the app. A future image-privacy check may flag personal information
+in uploaded bill photos before publication; that feature is not implemented yet.
+
+Bill references and short bios are public fields. The follow-up migration adds them without changing
+existing rows; newly posted bills require both fields.
 
 ## Folder conventions
 

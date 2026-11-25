@@ -42,6 +42,7 @@ These decide parts of the schema and the payments module, so settle them early.
 - [ ] **Full or partial funding?** Does one payer cover the whole bill, or can several chip in? (The schema allows several payments per bill.)
 - [ ] **Payment provider?** Which provider, and is it available in the launch country?
 - [ ] **Verification**: how is a bill confirmed as real (manual review, the biller's API, OCR)?
+- [ ] **Photo privacy check**: a future AI feature may detect personal information in uploaded photos before publication. This is not implemented; decide what is detected, how users can correct it, and how to avoid storing unnecessary image data.
 - [ ] **Identity / KYC**: what checks do requesters and payers need?
 - [ ] **Fees**: does the platform take a cut, or ask for an optional tip?
 - [ ] **Anonymity**: can payers stay anonymous? Can requesters?

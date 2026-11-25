@@ -4,9 +4,9 @@
 --   1. Sign up one or two test users through the app (or Supabase dashboard > Authentication)
 --   2. Replace the uuid below with one of their ids and uncomment
 --
--- insert into public.bills (requester_id, biller_name, category, amount_cents, currency, due_date, story, status)
+-- insert into public.bills (requester_id, biller_name, reference, bio, category, amount_cents, currency, due_date, story, status)
 -- values
---   ('00000000-0000-0000-0000-000000000000', 'City Electric', 'electricity', 4500, 'USD', current_date + 10,
+--   ('00000000-0000-0000-0000-000000000000', 'City Electric', '123456789', 'أسرة تواجه فاتورة مرتفعة', 'electricity', 4500, 'USD', current_date + 10,
 --    'Lost my job last month and the power is about to be cut.', 'open'),
---   ('00000000-0000-0000-0000-000000000000', 'Metro Water', 'water', 2200, 'USD', current_date + 5,
+--   ('00000000-0000-0000-0000-000000000000', 'Metro Water', '987654321', 'أب لأربعة أطفال', 'water', 2200, 'USD', current_date + 5,
 --    'Single parent, two kids. Any help means a lot.', 'open');

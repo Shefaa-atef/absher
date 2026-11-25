@@ -1,7 +1,7 @@
 {
   "name": "workspace-root",
   "private": true,
-  "description": "Monorepo root. The product name lives in env files only (see docs/RENAMING.md).",
+  "description": "Absher monorepo. App identity is configured by the frontend and backend environment files.",
   "workspaces": [
     "frontend",
     "backend"

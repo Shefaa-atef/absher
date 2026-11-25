@@ -1,7 +1,7 @@
-# Rizqa *(working name)*
+# Absher
 
-> The name is not final. It is set in env files only, so a rename touches config, not code.
-> See [docs/RENAMING.md](docs/RENAMING.md).
+Absher helps people share bills they cannot cover and lets others discover ways to help. People
+can browse bills and pay the biller directly; Absher does not collect or process payments.
 
 People post real bills they can't cover (electricity, rent, medical...). Strangers swipe through them
 Tinder-style: **swipe left** to pass, **swipe right** to pay it.
@@ -15,16 +15,13 @@ supabase/   Postgres schema (migrations) + seed data
 docs/       Project brief, architecture, editions, renaming
 ```
 
-## Two editions
+## Build modes
 
-| | **Demo** (now) | **Publish** (real launch) |
-|---|---|---|
-| Swipe / bills / payments | yes | yes |
-| AI agent that answers questions about the project | **on** | **off** |
-| Database | Supabase | Supabase |
+`demo` and `publish` are separate Vite build modes; both use the same Supabase-backed app features.
+There is no chatbot. Future AI work is limited to privacy checks on uploaded bill images and is not
+implemented yet.
 
-The agent is switched by one flag on each side and lives in its own folders, so it can be turned off
-or deleted cleanly. See [docs/EDITIONS.md](docs/EDITIONS.md).
+See [docs/EDITIONS.md](docs/EDITIONS.md) for the build-mode details.
 
 ## Getting started
 
@@ -40,8 +37,7 @@ Copy-Item backend/.env.example backend/.env
 Copy-Item frontend/.env.example frontend/.env.local
 ```
 
-Fill in the Supabase keys (and `ANTHROPIC_API_KEY` for the demo agent), apply the schema in
-`supabase/` (see [supabase/README.md](supabase/README.md)), then:
+Fill in the Supabase keys, apply the schema in `supabase/` (see [supabase/README.md](supabase/README.md)), then:
 
 ```powershell
 npm run dev
@@ -54,5 +50,5 @@ npm run dev
 
 - [docs/PROJECT.md](docs/PROJECT.md): the idea, core flows, open questions
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces talk, API endpoints, folder conventions
-- [docs/EDITIONS.md](docs/EDITIONS.md): demo vs publish, removing the agent
+- [docs/EDITIONS.md](docs/EDITIONS.md): demo and publish build modes
 - [docs/RENAMING.md](docs/RENAMING.md): changing the app name

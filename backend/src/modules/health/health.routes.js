@@ -8,7 +8,6 @@ router.get('/', (_req, res) => {
     status: 'ok',
     app: config.appName,
     edition: config.edition,
-    features: config.features,
   });
 });
 

@@ -36,12 +36,22 @@ export async function create(userId, input) {
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
     throw badRequest('amountCents must be a positive integer');
   }
+  const reference = typeof input.reference === 'string' ? input.reference.trim() : '';
+  if (reference.length < 4 || reference.length > 30 || (reference.match(/\d/g) ?? []).length < 3) {
+    throw badRequest('reference must be 4-30 characters and contain at least three digits');
+  }
+  const bio = typeof input.bio === 'string' ? input.bio.trim() : '';
+  if (bio.length < 3 || bio.length > 40) {
+    throw badRequest('bio must be between 3 and 40 characters');
+  }
 
   const { data, error } = await supabaseAdmin()
     .from('bills')
     .insert({
       requester_id: userId,
       biller_name: input.billerName,
+      reference,
+      bio,
       category: input.category ?? 'other',
       amount_cents: input.amountCents,
       currency: input.currency ?? 'USD',

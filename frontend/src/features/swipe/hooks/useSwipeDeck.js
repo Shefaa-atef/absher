@@ -25,22 +25,27 @@ export function useSwipeDeck() {
     load();
   }, [load]);
 
-  const swipe = useCallback(async (direction) => {
-    const [current, ...rest] = cards;
+  const swipe = useCallback(async (billId, direction) => {
+    const current = cards.find((bill) => bill.id === billId);
     if (!current) return;
-    setCards(rest); // optimistic: show the next card right away
+    const rest = cards.filter((bill) => bill.id !== billId);
+    setCards(rest);
     await swipeApi.swipe(current.id, direction);
-    // TODO: on 'pay', open the payment flow (features/payments)
     if (rest.length === 0) load();
   }, [cards, load]);
 
+  const swipeCard = useCallback((billId, direction) => swipe(billId, direction), [swipe]);
+  const currentId = cards[0]?.id;
+
   return {
+    cards,
     current: cards[0] ?? null,
     remaining: cards.length,
     loading,
     error,
-    pass: () => swipe('pass'),
-    pay: () => swipe('pay'),
+    pass: () => currentId && swipe(currentId, 'pass'),
+    pay: () => currentId && swipe(currentId, 'pay'),
+    swipeCard,
     reload: load,
   };
 }
