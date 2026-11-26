@@ -1,6 +1,7 @@
 # Supabase
 
-Both editions (demo and publish) use the same Supabase database.
+The publish edition uses this database. The demo edition runs on in-browser sample data and doesn't need it
+(see `docs/ARCHITECTURE.md`, "Data modes").
 
 ```
 migrations/   schema changes, applied in order (YYYYMMDDHHMMSS_name.sql)
@@ -15,9 +16,19 @@ seed.sql      dev-only sample data
 | `bills` | Bills posted by requesters: biller, public reference and bio, amount, proof, status |
 | `swipes` | One `pass` / `pay` per user per bill, so the deck never repeats a card |
 | `payments` | Money sent toward a bill (several per bill allowed) |
-| `reports` | Users flagging suspicious bills |
+| `reports` | Anonymous claims that a bill was paid, partly paid, or is wrong (hashed reporter and IP for rate limits) |
+| `notifications` | Messages to bill owners: review decisions and reports |
 
-Plus a private Storage bucket `bill-proofs` and the `get_bill_feed()` function the swipe deck uses.
+Plus a private Storage bucket `bill-proofs`. Proof images are shown through short-lived signed URLs.
+
+## Making an admin
+
+There is no public admin sign-up. Sign in once with the account, then in the SQL Editor:
+
+```sql
+update public.profiles set is_admin = true
+where id = (select id from auth.users where email = 'you@example.com');
+```
 
 ## Applying the schema
 

@@ -1,0 +1,10 @@
+{
+  "description": "Discover bills from people in Jordan who need help, read their stories, and pay directly through external services. Applicants can share bills and manage their posts.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

@@ -2,14 +2,26 @@ import { randomUUID } from 'node:crypto';
 import { config } from '../../config/index.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
 import { badRequest, notFound } from '../../utils/httpError.js';
+import { presentBill, presentBills } from './bills.present.js';
+import { validateBillInput } from './bills.validation.js';
 
-const FEED_SIZE = 20;
+const FEED_SIZE = 60;
 
-// Open bills this user hasn't swiped yet and didn't post (SQL function in the initial migration)
+// Public deck: open bills, newest first, with reported ("low priority") bills moved to the end.
+// Signed-in owners don't see their own bills.
 export async function getFeed(userId) {
-  const { data, error } = await supabaseAdmin().rpc('get_bill_feed', { p_user_id: userId, p_limit: FEED_SIZE });
+  let query = supabaseAdmin()
+    .from('bills')
+    .select('*')
+    .eq('status', 'open')
+    .order('created_at', { ascending: false })
+    .limit(FEED_SIZE);
+  if (userId) query = query.neq('requester_id', userId);
+
+  const { data, error } = await query;
   if (error) throw error;
-  return data;
+  const bills = await presentBills(data);
+  return [...bills.filter((bill) => !bill.low_priority), ...bills.filter((bill) => bill.low_priority)];
 }
 
 export async function listMine(userId) {
@@ -19,55 +31,74 @@ export async function listMine(userId) {
     .eq('requester_id', userId)
     .order('created_at', { ascending: false });
   if (error) throw error;
-  return data;
+  return presentBills(data, { view: 'owner' });
 }
 
-// Others can only see a bill while it's open; the owner always can.
+// Anyone can see a bill while it's open; the owner always can.
 export async function getById(billId, userId) {
   const { data, error } = await supabaseAdmin().from('bills').select('*').eq('id', billId).maybeSingle();
   if (error) throw error;
-  if (!data || (data.status !== 'open' && data.requester_id !== userId)) throw notFound('Bill not found');
-  return data;
+  const isOwner = Boolean(userId) && data?.requester_id === userId;
+  if (!data || (data.status !== 'open' && !isOwner)) throw notFound('Bill not found');
+  return presentBill(data, { view: isOwner ? 'owner' : 'public' });
 }
 
 export async function create(userId, input) {
-  // TODO: proper validation (schema library), allowed currencies, max amount, proof required
-  if (!input.billerName) throw badRequest('billerName is required');
-  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
-    throw badRequest('amountCents must be a positive integer');
+  if (typeof input.proofPath !== 'string' || !input.proofPath.startsWith(`${userId}/`)) {
+    throw badRequest('proofPath is required');
   }
-  const reference = typeof input.reference === 'string' ? input.reference.trim() : '';
-  if (reference.length < 4 || reference.length > 30 || (reference.match(/\d/g) ?? []).length < 3) {
-    throw badRequest('reference must be 4-30 characters and contain at least three digits');
-  }
-  const bio = typeof input.bio === 'string' ? input.bio.trim() : '';
-  if (bio.length < 3 || bio.length > 40) {
-    throw badRequest('bio must be between 3 and 40 characters');
-  }
-
   const { data, error } = await supabaseAdmin()
     .from('bills')
     .insert({
+      ...validateBillInput(input),
       requester_id: userId,
-      biller_name: input.billerName,
-      reference,
-      bio,
-      category: input.category ?? 'other',
-      amount_cents: input.amountCents,
-      currency: input.currency ?? 'USD',
-      due_date: input.dueDate ?? null,
-      story: input.story ?? null,
-      proof_path: input.proofPath ?? null,
+      proof_path: input.proofPath,
+      proof_kind: input.proofKind ?? 'image',
       status: 'pending_review', // never 'open' straight away: review comes first
     })
     .select()
     .single();
   if (error) throw error;
-  return data;
+  return presentBill(data, { view: 'owner' });
+}
+
+// Owners can correct their bill at any time (for example after a partial payment).
+// Saving closes open "partly paid" reports, and a rejected bill goes back to review.
+export async function update(userId, billId, input) {
+  const { data: existing, error: readError } = await supabaseAdmin()
+    .from('bills')
+    .select('id, requester_id, status')
+    .eq('id', billId)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (!existing || existing.requester_id !== userId) throw notFound('Bill not found');
+
+  const patch = validateBillInput(input);
+  if (input.proofPath) {
+    if (typeof input.proofPath !== 'string' || !input.proofPath.startsWith(`${userId}/`)) {
+      throw badRequest('proofPath does not belong to this user');
+    }
+    patch.proof_path = input.proofPath;
+    patch.proof_kind = input.proofKind ?? 'image';
+  }
+  if (existing.status === 'rejected') patch.status = 'pending_review';
+
+  const { data, error } = await supabaseAdmin().from('bills').update(patch).eq('id', billId).select().single();
+  if (error) throw error;
+
+  const { error: reportsError } = await supabaseAdmin()
+    .from('reports')
+    .update({ resolved: true, resolution: 'dismissed' })
+    .eq('bill_id', billId)
+    .eq('type', 'partial')
+    .eq('resolved', false);
+  if (reportsError) throw reportsError;
+
+  return presentBill(data, { view: 'owner' });
 }
 
 // The frontend uploads the proof file straight to Storage with this one-time URL,
-// then sends the returned `path` as proofPath when creating the bill.
+// then sends the returned `path` as proofPath when creating or editing the bill.
 export async function createProofUploadUrl(userId) {
   const path = `${userId}/${randomUUID()}`;
   const { data, error } = await supabaseAdmin()

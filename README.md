@@ -17,7 +17,8 @@ docs/       Project brief, architecture, editions, renaming
 
 ## Build modes
 
-`demo` and `publish` are separate Vite build modes; both use the same Supabase-backed app features.
+`demo` and `publish` are separate Vite build modes with the same features. The demo runs entirely in the
+browser on sample bills (no keys needed, `npm run dev`); publish uses the Express API and Supabase.
 There is no chatbot. Future AI work is limited to privacy checks on uploaded bill images and is not
 implemented yet.
 

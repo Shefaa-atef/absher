@@ -1,16 +1,14 @@
 import { appConfig } from '../config/app.config.js';
-import { supabase } from './supabase.js';
+import { getSupabase } from './supabase.js';
 
-// Thin fetch wrapper for the Express API. Attaches the Supabase access token
-// so the backend can identify the user.
-async function request(path, { method = 'GET', body, auth = true } = {}) {
+// Thin fetch wrapper for the Express API. Sends the Supabase access token when there is a session,
+// so public routes still work for visitors. Errors carry `status` and the server's `details`.
+async function request(path, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
 
-  if (auth) {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
+  const { data } = await getSupabase().auth.getSession();
+  const token = data.session?.access_token;
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(`${appConfig.apiUrl}/api${path}`, {
     method,
@@ -18,16 +16,19 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  const data = await res.json().catch(() => null);
+  const payload = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(data?.error?.message ?? `Request failed (${res.status})`);
+    const error = new Error(payload?.error?.message ?? `Request failed (${res.status})`);
+    error.status = res.status;
+    error.details = payload?.error?.details;
+    throw error;
   }
-  return data;
+  return payload;
 }
 
 export const api = {
-  get: (path, opts) => request(path, { ...opts, method: 'GET' }),
-  post: (path, body, opts) => request(path, { ...opts, method: 'POST', body }),
-  patch: (path, body, opts) => request(path, { ...opts, method: 'PATCH', body }),
-  delete: (path, opts) => request(path, { ...opts, method: 'DELETE' }),
+  get: (path) => request(path),
+  post: (path, body) => request(path, { method: 'POST', body }),
+  patch: (path, body) => request(path, { method: 'PATCH', body }),
+  delete: (path) => request(path, { method: 'DELETE' }),
 };

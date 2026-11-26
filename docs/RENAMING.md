@@ -18,8 +18,8 @@ These values control:
 
 ## Repository names
 
-The workspace folder and GitHub repository name are separate from the product name. They can keep
-their existing names without changing the app's branding.
+The GitHub repository is `Shefaa-atef/Absher` and the workspace folder is `Absher`, matching the
+product name. Both were previously named `Rizqa`; GitHub redirects the old repository URL.
 
 ## Rule for new code
 

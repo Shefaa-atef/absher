@@ -1,32 +1,32 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase.js';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { data } from '../data/index.js';
 
 const AuthContext = createContext(null);
 
+// Who is signed in. Only bill owners and admins sign in; visitors browse without an account.
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(null);
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
-
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-    });
-    return () => data.subscription.unsubscribe();
+    let active = true;
+    data.auth.current()
+      .then((current) => active && setUser(current))
+      .catch(() => active && setUser(null))
+      .finally(() => active && setLoading(false));
+    const unsubscribe = data.auth.onChange((next) => active && setUser(next));
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
-  const value = {
-    session,
-    user: session?.user ?? null,
-    loading,
-    signOut: () => supabase.auth.signOut(),
-  };
+  const signOut = useCallback(async () => {
+    await data.auth.signOut();
+    setUser(null);
+  }, []);
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, signOut }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

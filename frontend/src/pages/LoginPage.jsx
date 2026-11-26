@@ -1,55 +1,81 @@
-import { useState } from 'react';
-import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
-import { supabase } from '../lib/supabase.js';
+import { useEffect, useState } from 'react';
+import { EnvelopeSimpleIcon, ShieldCheckIcon } from '@phosphor-icons/react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { data, DEMO_ADMIN_EMAIL, DEMO_OWNER_EMAIL } from '../data/index.js';
+import BillCard from '../features/bills/components/BillCard.jsx';
+import { useI18n } from '../i18n/I18nProvider.jsx';
 
+const safePath = (value, fallback) => (value?.startsWith('/') && !value.startsWith('//') ? value : fallback);
+
+const SAMPLE = {
+  category: 'water',
+  bio: { ar: 'أم تعيل أسرتها', en: 'Mother supporting her family' },
+  biller_name: { ar: 'مياهنا', en: 'Miyahuna' },
+  amount_cents: 1835,
+  currency: 'JOD',
+  reference: '0412 7783 19',
+  due_date: '2026-12-13',
+};
+
+// Accounts are for bill owners (and admins). Helping never needs one.
 export default function LoginPage() {
-  const location = useLocation();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { tx, txError } = useI18n();
+  const next = safePath(params.get('next'), '/me');
   const [email, setEmail] = useState('');
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
-  const from = location.state?.from?.pathname;
-  const next = from?.startsWith('/') && !from.startsWith('//') ? from : '/discover';
+  const demo = data.mode === 'local';
 
-  async function submit(event) {
-    event.preventDefault();
+  useEffect(() => {
+    if (user) navigate(next, { replace: true });
+  }, [user, next, navigate]);
+
+  async function signIn(address) {
+    if (!/^\S+@\S+\.\S+$/.test(address.trim())) {
+      setError(tx({ ar: 'اكتب بريداً إلكترونياً صحيحاً، مثل name@example.com', en: 'Enter a valid email, like name@example.com' }));
+      return;
+    }
     setError('');
     setPending(true);
     try {
-      const { error: authError } = await supabase.auth.signInWithOtp({
-        email: email.trim(),
-        options: { emailRedirectTo: new URL(next, window.location.origin).toString() },
-      });
-      if (authError) throw authError;
-      setSent(true);
+      const { mode } = await data.auth.signIn(address, next);
+      if (mode === 'link') setSent(true);
     } catch (authError) {
-      setError(authError.message || 'تعذّر إرسال رابط الدخول. حاول مرة أخرى.');
+      setError(txError(authError, { ar: 'تعذّر إرسال رابط الدخول. حاول مرة أخرى.', en: 'Couldn’t send the sign-in link. Try again.' }));
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <section className="auth-layout">
-      <div className="auth-form">
-        <span className="page-kicker">دخول آمن إلى حسابك</span>
-        <h1 className="page-title">أهلاً بك في أبشر</h1>
-        <p className="page-copy">أدخل بريدك الإلكتروني وسنرسل لك رابطاً آمناً لتسجيل الدخول.</p>
+    <section className="auth">
+      <div className="auth-panel">
+        <h1 className="page-title">{tx({ ar: 'دخول أصحاب الفواتير', en: 'Sign in to post a bill' })}</h1>
+        <p className="page-copy">
+          {tx({ ar: 'الحساب لمن يريد نشر فاتورته ومتابعتها. من يرغب بالمساعدة لا يحتاج إلى حساب.', en: 'Accounts are for people posting and tracking a bill. You don’t need one to help.' })}
+        </p>
 
         {sent ? (
-          <div className="auth-success" role="status">
-            <span className="auth-icon"><Mail size={21} aria-hidden="true" /></span>
-            <h2>تحقق من بريدك</h2>
-            <p>أرسلنا رابط الدخول إلى <strong dir="ltr">{email}</strong>. افتحه على هذا الجهاز للمتابعة.</p>
-            <button type="button" className="button-secondary" onClick={() => setSent(false)}>استخدم بريداً آخر</button>
+          <div className="auth-sent" role="status">
+            <EnvelopeSimpleIcon size={36} aria-hidden="true" />
+            <h2>{tx({ ar: 'افتح بريدك', en: 'Check your inbox' })}</h2>
+            <p>
+              {tx({ ar: 'أرسلنا رابط الدخول إلى', en: 'We sent a sign-in link to' })} <strong dir="ltr">{email}</strong>.{' '}
+              {tx({ ar: 'افتحه على هذا الجهاز للمتابعة.', en: 'Open it on this device to continue.' })}
+            </p>
+            <button type="button" className="button-secondary" onClick={() => setSent(false)}>{tx({ ar: 'استخدم بريداً آخر', en: 'Use another email' })}</button>
           </div>
         ) : (
-          <form className="auth-fields" onSubmit={submit}>
+          <form className="auth-form" onSubmit={(event) => { event.preventDefault(); signIn(email); }} noValidate>
             <label>
-              <span className="form-label">البريد الإلكتروني</span>
+              <span className="form-label">{tx({ ar: 'البريد الإلكتروني', en: 'Email' })}</span>
               <input
-                className="form-control"
+                className="form-control form-control-large"
                 type="email"
                 name="email"
                 value={email}
@@ -57,26 +83,53 @@ export default function LoginPage() {
                 placeholder="name@example.com"
                 autoComplete="email"
                 dir="ltr"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'email-error' : undefined}
                 required
               />
             </label>
-            {error && <p className="form-error" role="alert">{error}</p>}
-            <button type="submit" className="button-primary auth-submit" disabled={pending}>
-              {pending ? 'جارٍ إرسال الرابط…' : 'أرسل رابط الدخول'}
-              <ArrowLeft size={18} aria-hidden="true" />
+            {error && <p className="form-error" id="email-error" role="alert">{error}</p>}
+            <button type="submit" className="button-primary button-large auth-submit" disabled={pending}>
+              {pending ? tx({ ar: 'لحظة…', en: 'One moment…' }) : demo ? tx({ ar: 'ادخل', en: 'Sign in' }) : tx({ ar: 'أرسل رابط الدخول', en: 'Email me a sign-in link' })}
             </button>
+
+            {demo ? (
+              <div className="demo-accounts">
+                <p>{tx({ ar: 'نسخة تجريبية: الدخول مباشر دون رسالة بريد. جرّب حساباً جاهزاً:', en: 'Demo: sign-in is instant, no email. Try a ready-made account:' })}</p>
+                <div>
+                  <button type="button" onClick={() => signIn(DEMO_OWNER_EMAIL)}>
+                    <strong>{tx({ ar: 'صاحب فواتير', en: 'Bill owner' })}</strong>
+                    <small dir="ltr">{DEMO_OWNER_EMAIL}</small>
+                  </button>
+                  <button type="button" onClick={() => signIn(DEMO_ADMIN_EMAIL)}>
+                    <strong>{tx({ ar: 'فريق الإدارة', en: 'Admin team' })}</strong>
+                    <small dir="ltr">{DEMO_ADMIN_EMAIL}</small>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <ol className="auth-steps">
+                <li>{tx({ ar: 'اكتب بريدك', en: 'Enter your email' })}</li>
+                <li>{tx({ ar: 'افتح الرابط في الرسالة', en: 'Open the link we send' })}</li>
+                <li>{tx({ ar: 'تعود إلى هنا مسجّلاً', en: 'You’re back here, signed in' })}</li>
+              </ol>
+            )}
+
             <p className="auth-privacy">
-              <ShieldCheck size={17} aria-hidden="true" />
-              لا نعرض بريدك على أي فاتورة منشورة.
+              <ShieldCheckIcon size={18} aria-hidden="true" />
+              {tx({ ar: 'بريدك لا يظهر على أي فاتورة منشورة، ولا نرسل لك إلا ما يخص فواتيرك.', en: 'Your email never appears on a bill, and we only write to you about your bills.' })}
             </p>
           </form>
         )}
       </div>
-      <aside className="auth-aside">
-        <img src="/brand/absher-teal-logo.png" alt="أبشر | Absher" />
-        <h2>حساب واحد لإدارة فواتيرك.</h2>
-        <p>تصفّح الفواتير متى شئت، أو شارك فاتورة تحتاج إلى مساعدة.</p>
-        <Link to="/how">تعرّف على طريقة العمل <ArrowLeft size={16} aria-hidden="true" /></Link>
+
+      <aside className="auth-showcase" aria-hidden="true">
+        <div className="auth-showcase-card">
+          <BillCard bill={{ ...SAMPLE, bio: tx(SAMPLE.bio), biller_name: tx(SAMPLE.biller_name) }} />
+          <span className="stamp-mark">{tx({ ar: 'أبشر', en: 'Absher' })}</span>
+        </div>
+        <p>{tx({ ar: 'هكذا تظهر فاتورتك للزوار: نبذة قصيرة، المبلغ، ورقم يدفعون به مباشرة.', en: 'This is how visitors see your bill: a short line, the amount, and a number they pay with directly.' })}</p>
+        <Link to="/how" tabIndex={-1}>{tx({ ar: 'كيف يعمل النشر', en: 'How posting works' })}</Link>
       </aside>
     </section>
   );

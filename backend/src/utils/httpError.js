@@ -11,4 +11,6 @@ export const badRequest = (message, details) => new HttpError(400, message, deta
 export const unauthorized = (message = 'Unauthorized') => new HttpError(401, message);
 export const forbidden = (message = 'Forbidden') => new HttpError(403, message);
 export const notFound = (message = 'Not found') => new HttpError(404, message);
+export const conflict = (message, details) => new HttpError(409, message, details);
+export const tooManyRequests = (message, details) => new HttpError(429, message, details);
 export const notImplemented = (message = 'Not implemented yet') => new HttpError(501, message);

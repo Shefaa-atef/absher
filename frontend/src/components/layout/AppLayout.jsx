@@ -1,31 +1,47 @@
+import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { appConfig } from '../../config/app.config.js';
+import { useI18n } from '../../i18n/I18nProvider.jsx';
 import Navbar from './Navbar.jsx';
 
 export default function AppLayout() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
+  const { tx } = useI18n();
+
+  // New page: start at the top, or at the #section the link points to.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [pathname, hash]);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${pathname === '/discover' ? ' is-discover' : ''}`}>
+      <a className="skip-link" href="#main">{tx({ ar: 'تخطَّ إلى المحتوى', en: 'Skip to content' })}</a>
       <Navbar />
-      <main className="app-main">
+      <main className="app-main" id="main">
         <Outlet />
       </main>
       {pathname !== '/discover' && (
         <footer className="site-footer">
           <div className="site-footer-inner">
-            <Link to="/" aria-label="Absher — الرئيسية">
-              <img src="/brand/absher-teal-logo.png" alt="Absher" />
+            <Link to="/" aria-label={tx({ ar: '{name}، الرئيسية', en: '{name}, home' }, { name: appConfig.name })}>
+              <img src="/brand/absher-teal-logo.png" alt={appConfig.name} />
             </Link>
-            <p>منصة لاكتشاف الفواتير. يتم السداد مباشرة لدى الجهة المصدرة، ولا يستقبل أبشر أي أموال.</p>
-            <div className="site-footer-links">
-              <Link to="/how">كيف يعمل</Link>
-              <Link to="/how#privacy">الخصوصية وشروط النشر</Link>
-              <span>© {new Date().getFullYear()} أبشر</span>
-            </div>
+            <p>
+              {tx({
+                ar: 'منصة أردنية لاكتشاف الفواتير. السداد يتم مباشرة لدى الجهة المصدرة، ولا يستقبل أبشر أي أموال.',
+                en: 'A Jordanian platform for discovering bills. Payment goes straight to the biller; Absher never receives money.',
+              })}
+            </p>
+            <nav className="site-footer-links" aria-label={tx({ ar: 'روابط التذييل', en: 'Footer' })}>
+              <Link to="/how">{tx({ ar: 'كيف يعمل', en: 'How it works' })}</Link>
+              <Link to="/how#privacy">{tx({ ar: 'الخصوصية وشروط النشر', en: 'Privacy and posting rules' })}</Link>
+              <Link to="/admin">{tx({ ar: 'دخول الإدارة', en: 'Admin' })}</Link>
+              <span>© {new Date().getFullYear()} {tx({ ar: 'أبشر', en: 'Absher' })}</span>
+            </nav>
           </div>
         </footer>
       )}
-
     </div>
   );
 }
