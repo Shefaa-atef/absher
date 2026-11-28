@@ -1,12 +1,15 @@
 -- Local / dev seed data. Runs after migrations on `supabase db reset` (local only).
 --
--- Bills need a requester, and profiles are created from auth users, so the easiest order is:
+-- Bills need an owner, and profiles are created from auth users, so:
 --   1. Sign up one or two test users through the app (or Supabase dashboard > Authentication)
 --   2. Replace the uuid below with one of their ids and uncomment
 --
--- insert into public.bills (requester_id, biller_name, reference, bio, category, amount_cents, currency, due_date, story, status)
+-- Amounts are fils (1 JOD = 1000 fils). These sample bills have no photo, so they appear with the
+-- printed-slip illustration; bills posted through the app always have a covered photo.
+--
+-- insert into public.bills (requester_id, biller_name, reference, bio, category, amount_fils, due_date, story, status, published_at)
 -- values
---   ('00000000-0000-0000-0000-000000000000', 'City Electric', '123456789', 'أسرة تواجه فاتورة مرتفعة', 'electricity', 4500, 'USD', current_date + 10,
---    'Lost my job last month and the power is about to be cut.', 'open'),
---   ('00000000-0000-0000-0000-000000000000', 'Metro Water', '987654321', 'أب لأربعة أطفال', 'water', 2200, 'USD', current_date + 5,
---    'Single parent, two kids. Any help means a lot.', 'open');
+--   ('00000000-0000-0000-0000-000000000000', 'شركة الكهرباء الأردنية', '123456789', 'أب لأربعة أطفال', 'electricity', 42800, current_date + 10,
+--    'فقدت عملي الشهر الماضي وأخشى أن تُقطع الكهرباء.', 'open', now()),
+--   ('00000000-0000-0000-0000-000000000000', 'مياهنا', '987654321', 'أم تعيل أسرتها', 'water', 18350, current_date + 5,
+--    'أعيل ابنتين، وأي مساعدة تعني لنا الكثير.', 'open', now());

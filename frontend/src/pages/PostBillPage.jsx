@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { CameraIcon, CheckIcon, ClockIcon, CloudArrowUpIcon, CropIcon, FileTextIcon, GlobeIcon, ShieldCheckIcon, XIcon } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon, CameraIcon, CheckIcon, CloudArrowUpIcon, EyeSlashIcon, GlobeIcon, PaintBrushIcon, ShieldCheckIcon, XIcon } from '@phosphor-icons/react';
 import { Link, useParams } from 'react-router-dom';
 import { LanguageSwitch } from '../components/layout/Navbar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { data } from '../data/index.js';
 import BillCard from '../features/bills/components/BillCard.jsx';
-import CropModal from '../features/bills/components/CropModal.jsx';
+import { hasLongNumber } from '../features/bills/billInput.js';
 import { BILL_CATEGORIES, getCategory } from '../features/bills/categories.js';
+import PhotoEditor, { COVER_CHECKLIST } from '../features/photos/PhotoEditor.jsx';
+import { checkPhotoFile } from '../features/photos/photoPipeline.js';
 import { useI18n } from '../i18n/I18nProvider.jsx';
 import { CURRENCY } from '../i18n/terms.js';
 import { formatAmount } from '../utils/format.js';
+import { filsToInput, parseJodToFils } from '../utils/money.js';
+import { appError } from '../data/errors.js';
 
 const STEPS = [
   { ar: 'الفاتورة', en: 'Bill' },
@@ -36,6 +40,8 @@ const COMPANY_SUGGESTIONS = {
   rent: ['مالك العقار'],
   other: [],
 };
+// Paid bills and bills the team took down can't be edited.
+const EDITABLE = ['draft', 'open', 'withdrawn'];
 
 const EMPTY_FORM = { category: 'electricity', billerName: '', reference: '', amount: '', dueDate: '', confirmed: false, bio: '', story: '', agreed: false };
 
@@ -45,29 +51,32 @@ export default function PostBillPage() {
   const { tx, txError } = useI18n();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [proof, setProof] = useState(null);
-  const [proofPreview, setProofPreview] = useState(null);
+  // The covered, re-encoded JPEG. The original photo only ever lives inside PhotoEditor.
+  const [photo, setPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
+  const [photoConfirmed, setPhotoConfirmed] = useState(false);
+  const [editing, setEditing] = useState(null); // { file, reopening } while PhotoEditor is open
   const [existing, setExisting] = useState(null);
   const [loadState, setLoadState] = useState(editId ? 'loading' : 'ready');
-  const [cropSource, setCropSource] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState(null);
 
   // Editing: prefill from the owner's bill.
   useEffect(() => {
-    if (!editId) return;
+    if (!editId) return undefined;
     let active = true;
     data.bills.get(editId)
       .then(({ bill }) => {
         if (!active) return;
         if (bill.requester_id !== user?.id) return setLoadState('missing');
+        if (!EDITABLE.includes(bill.status)) return setLoadState('locked');
         setExisting(bill);
         setForm({
           category: bill.category,
           billerName: bill.biller_name,
           reference: bill.reference ?? '',
-          amount: (bill.amount_cents / 100).toFixed(2),
+          amount: filsToInput(bill.amount_fils),
           dueDate: bill.due_date ?? '',
           confirmed: true,
           bio: bill.bio ?? '',
@@ -81,41 +90,49 @@ export default function PostBillPage() {
   }, [editId, user?.id]);
 
   useEffect(() => {
-    if (!proof?.type?.startsWith('image/')) {
-      setProofPreview(null);
+    if (!photo) {
+      setPhotoPreview(null);
       return undefined;
     }
-    const url = URL.createObjectURL(proof);
-    setProofPreview(url);
+    const url = URL.createObjectURL(photo);
+    setPhotoPreview(url);
     return () => URL.revokeObjectURL(url);
-  }, [proof]);
+  }, [photo]);
 
-  const hasProof = Boolean(proof || existing);
+  const existingPhoto = existing?.photo_path ? existing.image_url : null;
+  const amountFils = parseJodToFils(form.amount);
+  const publishesNow = !editId || existing?.status === 'draft';
   const previewBill = {
     category: form.category,
     biller_name: form.billerName || tx({ ar: 'الجهة المصدرة', en: 'Biller' }),
     reference: form.reference,
-    amount_cents: Math.round((Number(form.amount) || 0) * 100),
+    amount_fils: amountFils ?? 0,
     currency: 'JOD',
     due_date: form.dueDate,
     bio: form.bio,
     story: form.story,
-    image_url: proofPreview ?? (proof ? null : existing?.image_url ?? null),
-    image_kind: proof ? (proof.type === 'application/pdf' ? 'pdf' : 'image') : existing?.image_kind ?? null,
+    image_url: photoPreview ?? existingPhoto,
+    image_kind: photoPreview || existingPhoto ? 'image' : null,
   };
 
-  function chooseProof(file) {
+  function chooseFile(file) {
     setError('');
-    if (!file) return setProof(null);
-    if (file.type !== 'application/pdf' && !file.type.startsWith('image/')) return setError(tx({ ar: 'نقبل الصور أو ملفات PDF فقط.', en: 'Only photos or PDF files.' }));
-    if (file.size > 10 * 1024 * 1024) return setError(tx({ ar: 'حجم الملف يجب ألا يتجاوز 10 ميغابايت.', en: 'The file must be 10 MB or smaller.' }));
-    setProof(file);
-    if (file.type.startsWith('image/')) setCropSource(URL.createObjectURL(file));
+    if (!file) return;
+    const problem = checkPhotoFile(file);
+    if (problem) return setError(txError(appError(problem), { ar: 'تعذّر فتح الصورة.', en: 'Couldn’t open the photo.' }));
+    setEditing({ file, reopening: false });
   }
 
-  function closeCrop() {
-    if (cropSource) URL.revokeObjectURL(cropSource);
-    setCropSource(null);
+  function acceptCovered(blob) {
+    setPhoto(blob);
+    setPhotoConfirmed(false);
+    setEditing(null);
+    setError('');
+  }
+
+  function removePhoto() {
+    setPhoto(null);
+    setPhotoConfirmed(false);
   }
 
   function updateField(name, value) {
@@ -129,23 +146,24 @@ export default function PostBillPage() {
   };
 
   function validateStep(current) {
-    if (current === 0 && !hasProof) return tx({ ar: 'أرفق صورة الفاتورة أو ملف PDF للمتابعة.', en: 'Attach a photo or PDF of the bill to continue.' });
+    if (current === 0) {
+      if (!photo && !existing?.photo_path) return tx({ ar: 'أضف صورة الفاتورة وغطِّ بياناتك الشخصية للمتابعة.', en: 'Add a photo of the bill and cover your personal details to continue.' });
+      if (photo && !photoConfirmed) return tx({ ar: 'أكّد أنك راجعت الصورة كاملة بعد التغطية.', en: 'Confirm you checked the whole covered photo.' });
+    }
     if (current === 1) {
       if (form.billerName.trim().length < 2) return tx({ ar: 'اكتب اسم الجهة المصدرة للفاتورة.', en: 'Enter the biller’s name.' });
       const reference = form.reference.trim();
       if (reference.length < 4 || reference.length > 30 || (reference.match(/\d/g) ?? []).length < 3) {
         return tx({ ar: 'تحقق من رقم الفاتورة: يجب أن يحتوي على 3 أرقام على الأقل.', en: 'Check the bill number: it needs at least 3 digits.' });
       }
-      const amount = Number(form.amount);
-      if (!/^\d+(\.\d{1,2})?$/.test(form.amount) || !Number.isFinite(amount) || amount <= 0 || amount > 5000) {
-        return tx({ ar: 'أدخل مبلغاً صحيحاً حتى منزلتين عشريتين، وبحد أقصى 5,000 د.أ.', en: 'Enter an amount with up to two decimals, at most 5,000 JOD.' });
-      }
+      if (amountFils === null) return tx({ ar: 'أدخل مبلغاً صحيحاً حتى ثلاث منازل عشرية، وبحد أقصى 5,000 د.أ.', en: 'Enter an amount with up to three decimals, at most 5,000 JOD.' });
       if (!form.confirmed) return tx({ ar: 'أكّد أن التفاصيل مطابقة للفاتورة.', en: 'Confirm the details match the bill.' });
     }
     if (current === 2) {
       if (form.bio.trim().length < 3) return tx({ ar: 'اكتب نبذة قصيرة تعرّف بوضعك.', en: 'Write a short line about your situation.' });
       if (form.bio.length > 40) return tx({ ar: 'اختصر النبذة إلى 40 حرفاً كحد أقصى.', en: 'Keep the short line to 40 characters.' });
       if (form.story.trim() && form.story.trim().length < 40) return tx({ ar: 'اكتب قصتك في جملتين على الأقل، أو اتركها فارغة.', en: 'Write at least two sentences, or leave the story empty.' });
+      if (hasLongNumber(form.bio) || hasLongNumber(form.story)) return tx({ ar: 'احذف أرقام الهاتف أو الرقم الوطني من النبذة والقصة.', en: 'Remove phone or national ID numbers from the short line and story.' });
     }
     return '';
   }
@@ -166,13 +184,14 @@ export default function PostBillPage() {
       reference: form.reference.trim(),
       bio: form.bio.trim(),
       category: form.category,
-      amountCents: Math.round(Number(form.amount) * 100),
-      currency: 'JOD',
+      amountFils,
       dueDate: form.dueDate || undefined,
       story: form.story.trim(),
     };
     try {
-      const { bill } = editId ? await data.bills.update(editId, input, proof ?? undefined) : await data.bills.create(input, proof);
+      const { bill } = editId
+        ? await data.bills.update(editId, { ...input, publish: publishesNow }, photo ?? undefined)
+        : await data.bills.create(input, photo);
       setResult(bill);
     } catch (submitError) {
       setError(txError(submitError, { ar: 'تعذّر إرسال الفاتورة. حاول مرة أخرى.', en: 'Couldn’t send the bill. Try again.' }));
@@ -182,12 +201,16 @@ export default function PostBillPage() {
   }
 
   if (loadState === 'loading') return <div className="page-loading page-loading-bare" aria-busy="true"><span className="loading-mark" /></div>;
-  if (loadState === 'missing') {
+  if (loadState === 'missing' || loadState === 'locked') {
     return (
       <div className="create-success">
         <main className="create-success-body">
-          <h1 className="page-title">{tx({ ar: 'لم نجد هذه الفاتورة', en: 'We couldn’t find this bill' })}</h1>
-          <p className="page-copy">{tx({ ar: 'يمكنك تعديل فواتيرك أنت فقط.', en: 'You can only edit your own bills.' })}</p>
+          <h1 className="page-title">{loadState === 'locked' ? tx({ ar: 'لا يمكن تعديل هذه الفاتورة', en: 'This bill can’t be edited' }) : tx({ ar: 'لم نجد هذه الفاتورة', en: 'We couldn’t find this bill' })}</h1>
+          <p className="page-copy">
+            {loadState === 'locked'
+              ? tx({ ar: 'الفواتير المسدّدة أو التي أزالها الفريق لا تُعدَّل. أعد فتح الفاتورة المسدّدة من فواتيري إن احتجت.', en: 'Paid bills and bills the team removed can’t be edited. You can reopen a paid bill from My bills.' })
+              : tx({ ar: 'يمكنك تعديل فواتيرك أنت فقط.', en: 'You can only edit your own bills.' })}
+          </p>
           <Link to="/me" className="button-primary">{tx({ ar: 'العودة إلى فواتيري', en: 'Back to my bills' })}</Link>
         </main>
       </div>
@@ -200,14 +223,18 @@ export default function PostBillPage() {
     { ar: 'تفاصيل الفاتورة', en: 'Bill details' },
     { ar: 'احكيلنا حكايتك', en: 'Tell us your story' },
     { ar: 'هيك رح تظهر فاتورتك', en: 'This is how your bill will look' },
-    editId ? { ar: 'جاهزة للحفظ؟', en: 'Ready to save?' } : { ar: 'جاهزة للنشر؟', en: 'Ready to publish?' },
+    publishesNow ? { ar: 'جاهزة للنشر؟', en: 'Ready to publish?' } : { ar: 'جاهزة للحفظ؟', en: 'Ready to save?' },
   ];
   const intros = [
-    editId ? { ar: 'أبقِ الصورة الحالية، أو استبدلها بصورة أحدث.', en: 'Keep the current photo or replace it with a newer one.' } : { ar: 'ارفع صورة واضحة للفاتورة التي تحتاج مساعدة في تسديدها.', en: 'Upload a clear photo of the bill you need help with.' },
+    editId
+      ? { ar: 'أبقِ الصورة الحالية، أو استبدلها بصورة أحدث بعد تغطية بياناتك.', en: 'Keep the current photo, or replace it with a newer one once your details are covered.' }
+      : { ar: 'صوّر الفاتورة، ثم غطِّ بياناتك الشخصية قبل أن يُرفع أي شيء.', en: 'Photograph the bill, then cover your personal details before anything is uploaded.' },
     { ar: 'انقل اسم الجهة ورقم الفاتورة والمبلغ كما تظهر على فاتورتك تماماً. سيستخدم الزائر هذه المعلومات للدفع مباشرة.', en: 'Copy the biller, bill number and amount exactly as printed. Visitors use them to pay directly.' },
     { ar: 'نبذة قصيرة تظهر على البطاقة، وقصة كاملة لمن يرغب بالقراءة.', en: 'A short line for the card, and a longer story for anyone who wants to read it.' },
     { ar: 'هذه بطاقتك كما يراها الزوار. راجع تفاصيلها قبل المتابعة.', en: 'This is your card as visitors see it. Check it before continuing.' },
-    editId ? { ar: 'راجع الملخص، ثم احفظ التعديلات.', en: 'Check the summary, then save your changes.' } : { ar: 'راجع الملخص للمرة الأخيرة ووافق على شروط النشر.', en: 'Check the summary one last time and accept the posting rules.' },
+    publishesNow
+      ? { ar: 'راجع الملخص للمرة الأخيرة. تظهر الفاتورة للزوار فور النشر.', en: 'Check the summary one last time. Visitors see the bill as soon as you publish.' }
+      : { ar: 'راجع الملخص، ثم احفظ التعديلات.', en: 'Check the summary, then save your changes.' },
   ];
 
   return (
@@ -248,11 +275,22 @@ export default function PostBillPage() {
             <p>{tx(intros[step])}</p>
           </div>
 
-          {step === 0 && <ProofStep proof={proof} preview={proofPreview} existing={existing} onChoose={chooseProof} onCrop={() => proof && setCropSource(URL.createObjectURL(proof))} />}
+          {step === 0 && (
+            <ProofStep
+              preview={photoPreview}
+              existing={existing}
+              existingPhoto={existingPhoto}
+              confirmed={photoConfirmed}
+              onConfirm={(value) => { setPhotoConfirmed(value); setError(''); }}
+              onChoose={chooseFile}
+              onCoverMore={() => photo && setEditing({ file: photo, reopening: true })}
+              onRemove={removePhoto}
+            />
+          )}
           {step === 1 && <DetailsStep form={form} onChange={update} onFieldChange={updateField} />}
           {step === 2 && <StoryStep form={form} onChange={update} onFieldChange={updateField} />}
           {step === 3 && <PreviewStep bill={previewBill} onEdit={setStep} />}
-          {step === 4 && <PublishStep bill={previewBill} proofName={proof?.name ?? tx({ ar: 'الصورة الحالية', en: 'Current photo' })} form={form} onChange={update} error={error} onEdit={setStep} />}
+          {step === 4 && <PublishStep bill={previewBill} newPhoto={Boolean(photo)} form={form} onChange={update} error={error} onEdit={setStep} />}
 
           {error && <p className="form-error form-error-box" role="alert">{error}</p>}
           <div className="create-step-actions">
@@ -261,7 +299,7 @@ export default function PostBillPage() {
               <button type="button" className="button-primary" onClick={nextStep}>{tx({ ar: 'متابعة', en: 'Continue' })}</button>
             ) : (
               <button type="button" className="button-copper" onClick={publish} disabled={pending}>
-                {pending ? tx({ ar: 'جارٍ الإرسال…', en: 'Sending…' }) : editId ? tx({ ar: 'احفظ التعديلات', en: 'Save changes' }) : tx({ ar: 'أرسل للمراجعة', en: 'Send for review' })}
+                {pending ? tx({ ar: 'جارٍ الإرسال…', en: 'Sending…' }) : publishesNow ? tx({ ar: 'انشر الآن', en: 'Publish now' }) : tx({ ar: 'احفظ التعديلات', en: 'Save changes' })}
               </button>
             )}
           </div>
@@ -277,19 +315,12 @@ export default function PostBillPage() {
         )}
       </div>
 
-      <CropModal
-        src={cropSource}
-        onClose={closeCrop}
-        onApply={(blob) => {
-          setProof(new File([blob], 'bill.jpg', { type: 'image/jpeg' }));
-          closeCrop();
-        }}
-      />
+      <PhotoEditor file={editing?.file ?? null} reopening={editing?.reopening} onClose={() => setEditing(null)} onDone={acceptCovered} />
     </div>
   );
 }
 
-function ProofStep({ proof, preview, existing, onChoose, onCrop }) {
+function ProofStep({ preview, existing, existingPhoto, confirmed, onConfirm, onChoose, onCoverMore, onRemove }) {
   const { tx } = useI18n();
   const fileInput = useRef(null);
   const cameraInput = useRef(null);
@@ -298,55 +329,66 @@ function ProofStep({ proof, preview, existing, onChoose, onCrop }) {
     onChoose(event.target.files?.[0] ?? null);
     event.target.value = '';
   };
-  const shown = proof
-    ? { name: proof.name, preview, pdf: proof.type === 'application/pdf' }
-    : existing ? { name: tx({ ar: 'الصورة الحالية', en: 'Current photo' }), preview: existing.image_url, pdf: existing.image_kind === 'pdf' } : null;
+  const shown = preview ?? existingPhoto;
 
   return (
     <div className="proof-step">
-      <input ref={fileInput} className="sr-only" type="file" accept="image/*,application/pdf" onChange={pick} tabIndex={-1} />
-      <input ref={cameraInput} className="sr-only" type="file" accept="image/*" capture="environment" onChange={pick} tabIndex={-1} />
+      <input ref={fileInput} className="sr-only" type="file" accept="image/jpeg,image/png" onChange={pick} tabIndex={-1} />
+      <input ref={cameraInput} className="sr-only" type="file" accept="image/jpeg,image/png" capture="environment" onChange={pick} tabIndex={-1} />
       {shown ? (
-        <div className="proof-selected">
-          {shown.preview && !shown.pdf ? <img src={shown.preview} alt={tx({ ar: 'معاينة صورة الفاتورة', en: 'Bill photo preview' })} /> : <span className="proof-file-icon"><FileTextIcon size={32} aria-hidden="true" /></span>}
-          <div className="proof-selected-details">
-            <span className="proof-ready"><CheckIcon size={14} weight="bold" aria-hidden="true" /> {proof ? tx({ ar: 'جاهز للرفع', en: 'Ready to upload' }) : tx({ ar: 'مرفقة مسبقاً', en: 'Already attached' })}</span>
-            <strong>{shown.name}</strong>
-            <small>{tx({ ar: 'تأكد أن المبلغ ورقم الفاتورة واضحان، وأن بياناتك الشخصية مغطاة.', en: 'Make sure the amount and bill number are clear, and your personal details are covered.' })}</small>
-            <div className="proof-selected-actions">
-              {proof && !shown.pdf && <button type="button" className="button-secondary button-small" onClick={onCrop}><CropIcon size={18} aria-hidden="true" /> {tx({ ar: 'قصّ الصورة', en: 'Crop' })}</button>}
-              <button type="button" className="button-secondary button-small" onClick={() => fileInput.current?.click()}><CloudArrowUpIcon size={18} aria-hidden="true" /> {tx({ ar: 'استبدال', en: 'Replace' })}</button>
-              {proof && <button type="button" className="proof-remove" onClick={() => onChoose(null)}>{tx({ ar: 'إزالة', en: 'Remove' })}</button>}
-            </div>
+        <div className="proof-result">
+          <figure>
+            <img src={shown} alt={tx({ ar: 'صورة الفاتورة بعد التغطية', en: 'The bill photo after covering' })} />
+            <figcaption>
+              {preview
+                ? tx({ ar: 'هذه الصورة كما ستُرفع وكما سيراها الزوار تماماً.', en: 'This is exactly the photo that will be uploaded and that visitors will see.' })
+                : tx({ ar: 'الصورة المنشورة حالياً.', en: 'The photo published now.' })}
+            </figcaption>
+          </figure>
+          <div className="proof-selected-actions">
+            {preview && <button type="button" className="button-secondary button-small" onClick={onCoverMore}><PaintBrushIcon size={18} aria-hidden="true" /> {tx({ ar: 'غطِّ المزيد', en: 'Cover more' })}</button>}
+            <button type="button" className="button-secondary button-small" onClick={() => fileInput.current?.click()}><CloudArrowUpIcon size={18} aria-hidden="true" /> {preview ? tx({ ar: 'صورة أخرى', en: 'Another photo' }) : tx({ ar: 'استبدل الصورة', en: 'Replace the photo' })}</button>
+            {preview && <button type="button" className="proof-remove" onClick={onRemove}>{tx({ ar: 'إزالة', en: 'Remove' })}</button>}
           </div>
+          {preview && (
+            <label className={`proof-confirm${confirmed ? ' is-confirmed' : ''}`}>
+              <input type="checkbox" checked={confirmed} onChange={(event) => onConfirm(event.target.checked)} />
+              <span>
+                {tx({
+                  ar: 'راجعت الصورة كاملة: لا يظهر فيها اسم كامل ولا رقم وطني ولا عنوان ولا رقم هاتف ولا رمز QR ولا توقيع. تظهر فقط الجهة ورقم الفاتورة والمبلغ.',
+                  en: 'I checked the whole photo: no full name, national ID, address, phone number, QR code or signature is visible. Only the biller, bill number and amount remain.',
+                })}
+              </span>
+            </label>
+          )}
         </div>
       ) : (
-        <div
-          className={`proof-dropzone${dragging ? ' is-dragging' : ''}`}
-          onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => { event.preventDefault(); setDragging(false); onChoose(event.dataTransfer.files?.[0]); }}
-        >
-          <span className="proof-upload-icon"><CloudArrowUpIcon size={40} aria-hidden="true" /></span>
-          <strong>{dragging ? tx({ ar: 'أفلت الملف هنا', en: 'Drop the file here' }) : tx({ ar: 'اسحب صورة الفاتورة إلى هنا', en: 'Drag the bill photo here' })}</strong>
-          <span>{tx({ ar: 'صور أو PDF · حتى 10 ميغابايت', en: 'Photo or PDF · up to 10 MB' })}</span>
-          <div className="proof-selected-actions">
-            <button type="button" className="button-primary" onClick={() => fileInput.current?.click()}><CloudArrowUpIcon size={20} aria-hidden="true" /> {tx({ ar: 'اختر ملفاً', en: 'Choose a file' })}</button>
-            <button type="button" className="button-secondary" onClick={() => cameraInput.current?.click()}><CameraIcon size={20} aria-hidden="true" /> {tx({ ar: 'صوّر الفاتورة', en: 'Take a photo' })}</button>
+        <>
+          {existing && (
+            <p className="proof-legacy-note">
+              {tx({ ar: 'لا تظهر لهذه الفاتورة صورة بعد. أضف صورة مع تغطية بياناتك لتظهر للزوار.', en: 'This bill has no photo yet. Add one with your details covered so visitors can see it.' })}
+            </p>
+          )}
+          <div
+            className={`proof-dropzone${dragging ? ' is-dragging' : ''}`}
+            onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => { event.preventDefault(); setDragging(false); onChoose(event.dataTransfer.files?.[0]); }}
+          >
+            <span className="proof-upload-icon"><CloudArrowUpIcon size={40} aria-hidden="true" /></span>
+            <strong>{dragging ? tx({ ar: 'أفلت الصورة هنا', en: 'Drop the photo here' }) : tx({ ar: 'اسحب صورة الفاتورة إلى هنا', en: 'Drag the bill photo here' })}</strong>
+            <span>{tx({ ar: 'صورة JPEG أو PNG · حتى 15 ميغابايت · ملفات PDF غير مقبولة حالياً', en: 'JPEG or PNG photo · up to 15 MB · PDFs aren’t accepted yet' })}</span>
+            <div className="proof-selected-actions">
+              <button type="button" className="button-primary" onClick={() => fileInput.current?.click()}><CloudArrowUpIcon size={20} aria-hidden="true" /> {tx({ ar: 'اختر صورة', en: 'Choose a photo' })}</button>
+              <button type="button" className="button-secondary" onClick={() => cameraInput.current?.click()}><CameraIcon size={20} aria-hidden="true" /> {tx({ ar: 'صوّر الفاتورة', en: 'Take a photo' })}</button>
+            </div>
           </div>
-        </div>
+        </>
       )}
       <div className="proof-safety-note">
-        <h2><ShieldCheckIcon size={20} aria-hidden="true" /> {tx({ ar: 'قبل الرفع، غطِّ هذه المعلومات', en: 'Before uploading, cover these' })}</h2>
-        <ul>
-          {[
-            { ar: 'الرقم الوطني', en: 'National ID' },
-            { ar: 'العنوان التفصيلي للسكن', en: 'Home address' },
-            { ar: 'رقم الهاتف', en: 'Phone number' },
-            { ar: 'الاسم الكامل (يكفي الاسم الأول)', en: 'Full name (first name is enough)' },
-          ].map((item) => <li key={item.en}>{tx(item)}</li>)}
-        </ul>
-        <p>{tx({ ar: 'أبقِ رقم الفاتورة والمبلغ واسم الجهة المصدرة ظاهرة.', en: 'Keep the bill number, amount and biller visible.' })}</p>
+        <h2><ShieldCheckIcon size={20} aria-hidden="true" /> {tx({ ar: 'ستغطي هذه المعلومات قبل الرفع', en: 'You’ll cover these before uploading' })}</h2>
+        <ul>{COVER_CHECKLIST.map((item) => <li key={item.en}>{tx(item)}</li>)}</ul>
+        <p>{tx({ ar: 'تبقى صورتك الأصلية على جهازك، ولا يُرفع إلا النسخة المغطاة. التغطية مسؤوليتك، فراجع الصورة كاملة. إن فاتك شيء، يستطيع أي زائر الإبلاغ ويستطيع الفريق إزالة الفاتورة.', en: 'Your original photo stays on your device; only the covered copy is uploaded. Covering is up to you, so check the whole photo. If something is missed, any visitor can report it and the team can take the bill down.' })}</p>
       </div>
     </div>
   );
@@ -376,12 +418,17 @@ function DetailsStep({ form, onChange, onFieldChange }) {
       <label className="create-reference-field">
         <span className="form-label">{tx({ ar: 'رقم الفاتورة / رقم الدفع', en: 'Bill or payment number' })}</span>
         <input className="form-control num" name="reference" value={form.reference} onChange={onChange} placeholder="123456789" dir="ltr" autoComplete="off" maxLength={30} required />
-        <small>{tx({ ar: 'انسخه حرفياً من الفاتورة. لا نستخرجه من الصورة تلقائياً.', en: 'Copy it exactly from the bill. We don’t read it from the photo.' })}</small>
+        <small>
+          {tx({
+            ar: 'انسخه حرفياً من الفاتورة. هذا الرقم علني لأن الزائر يدفع به. بعض الجهات تستخدم رقم هاتفك رقماً للفاتورة، وعندها سيظهر للجميع.',
+            en: 'Copy it exactly from the bill. This number is public because visitors pay with it. Some billers use your phone number as the bill number; if so, everyone will see it.',
+          })}
+        </small>
       </label>
       <label>
         <span className="form-label">{tx({ ar: 'المبلغ المستحق', en: 'Amount due' })}</span>
         <div className="amount-input">
-          <input className="form-control num" name="amount" type="number" min="0.01" step="0.01" value={form.amount} onChange={onChange} placeholder="42.80" inputMode="decimal" required />
+          <input className="form-control num" name="amount" type="text" value={form.amount} onChange={onChange} placeholder="42.80" inputMode="decimal" dir="ltr" autoComplete="off" required />
           <span>{tx(CURRENCY)}</span>
         </div>
       </label>
@@ -421,7 +468,7 @@ function StoryStep({ form, onChange, onFieldChange }) {
         <textarea className="form-control create-story" name="story" value={form.story} onChange={onChange} maxLength={1000} placeholder={tx({ ar: 'احكِ لنا عن ظروفك وسبب حاجتك للمساعدة.', en: 'Tell us about your situation and why you need help.' })} />
         <span className="field-count">{form.story.length} / 1000</span>
       </label>
-      <span className="create-privacy-hint"><ShieldCheckIcon size={18} aria-hidden="true" /> {tx({ ar: 'شارك ما تراه مناسباً فقط، ولا تذكر تفاصيل شخصية لا ترغب بمشاركتها.', en: 'Share only what you’re comfortable with. Leave out personal details you’d rather keep private.' })}</span>
+      <span className="create-privacy-hint"><ShieldCheckIcon size={18} aria-hidden="true" /> {tx({ ar: 'شارك ما تراه مناسباً فقط. لا تكتب اسمك الكامل أو رقم هاتفك أو رقمك الوطني أو عنوانك.', en: 'Share only what you’re comfortable with. Don’t write your full name, phone number, national ID or address.' })}</span>
     </div>
   );
 }
@@ -440,7 +487,7 @@ function PreviewStep({ bill, onEdit }) {
   );
 }
 
-function PublishStep({ bill, proofName, form, onChange, error, onEdit }) {
+function PublishStep({ bill, newPhoto, form, onChange, error, onEdit }) {
   const { tx } = useI18n();
   return (
     <div className="publish-confirmation">
@@ -449,9 +496,9 @@ function PublishStep({ bill, proofName, form, onChange, error, onEdit }) {
           [{ ar: 'نوع الفاتورة', en: 'Type' }, tx(getCategory(bill.category).label), 1],
           [{ ar: 'الجهة المصدرة', en: 'Biller' }, bill.biller_name, 1],
           [{ ar: 'رقم الفاتورة', en: 'Bill number' }, bill.reference, 1],
-          [{ ar: 'المبلغ', en: 'Amount' }, `${formatAmount(bill.amount_cents)} ${tx(CURRENCY)}`, 1],
+          [{ ar: 'المبلغ', en: 'Amount' }, `${formatAmount(bill.amount_fils)} ${tx(CURRENCY)}`, 1],
           [{ ar: 'النبذة', en: 'Short line' }, bill.bio, 2],
-          [{ ar: 'المرفق', en: 'Attachment' }, proofName, 0],
+          [{ ar: 'الصورة', en: 'Photo' }, newPhoto ? tx({ ar: 'صورة جديدة مغطّاة', en: 'New covered photo' }) : tx({ ar: 'الصورة الحالية', en: 'Current photo' }), 0],
         ].map(([label, value, editStep]) => (
           <div key={label.en}>
             <dt>{tx(label)}</dt>
@@ -460,15 +507,15 @@ function PublishStep({ bill, proofName, form, onChange, error, onEdit }) {
         ))}
       </dl>
       <div className="publish-facts">
-        <div><GlobeIcon size={22} aria-hidden="true" /><span><strong>{tx({ ar: 'معلومات الفاتورة علنية', en: 'Bill details are public' })}</strong><small>{tx({ ar: 'تظهر الصورة والتفاصيل والقصة للزوار.', en: 'Visitors see the photo, details and story.' })}</small></span></div>
+        <div><GlobeIcon size={22} aria-hidden="true" /><span><strong>{tx({ ar: 'علنية فور النشر', en: 'Public as soon as you publish' })}</strong><small>{tx({ ar: 'يرى الزوار الصورة المغطاة والتفاصيل والقصة. لا توجد مراجعة قبل الظهور.', en: 'Visitors see the covered photo, the details and the story. There’s no review before it appears.' })}</small></span></div>
         <div><ShieldCheckIcon size={22} aria-hidden="true" /><span><strong>{tx({ ar: 'لا أموال تمر عبر أبشر', en: 'No money passes through Absher' })}</strong><small>{tx({ ar: 'السداد مباشرة لدى الجهة المصدرة.', en: 'Payment goes straight to the biller.' })}</small></span></div>
-        <div><ClockIcon size={22} aria-hidden="true" /><span><strong>{tx({ ar: 'مراجعة قبل الظهور', en: 'Reviewed before it appears' })}</strong><small>{tx({ ar: 'يراجع الفريق وضوح المعلومات قبل النشر، ونُعلمك بالنتيجة.', en: 'The team checks it’s clear before publishing, and tells you the result.' })}</small></span></div>
+        <div><EyeSlashIcon size={22} aria-hidden="true" /><span><strong>{tx({ ar: 'القرار بيدك', en: 'You stay in control' })}</strong><small>{tx({ ar: 'علّمها مسدّدة أو أخفِها متى شئت من فواتيري. يستطيع الزوار الإبلاغ عنها، ويستطيع الفريق إزالتها.', en: 'Mark it paid or take it down any time from My bills. Visitors can report it, and the team can remove it.' })}</small></span></div>
       </div>
       <label className={`publish-agreement${error && !form.agreed ? ' has-error' : ''}`}>
         <input type="checkbox" name="agreed" checked={form.agreed} onChange={onChange} />
         <span>
           {tx({ ar: 'أوافق على', en: 'I accept the' })} <Link to="/how#privacy" target="_blank">{tx({ ar: 'شروط النشر والخصوصية', en: 'posting and privacy rules' })}</Link>
-          {tx({ ar: '، وأؤكد أن الفاتورة حقيقية وتخصني أو تخص أسرتي.', en: ', and confirm the bill is real and belongs to me or my family.' })}
+          {tx({ ar: '، وأؤكد أن الفاتورة حقيقية وتخصني أو تخص أسرتي، وأنني غطّيت بياناتي الشخصية.', en: ', confirm the bill is real and belongs to me or my family, and that I covered my personal details.' })}
         </span>
       </label>
     </div>
@@ -477,7 +524,7 @@ function PublishStep({ bill, proofName, form, onChange, error, onEdit }) {
 
 function Success({ bill, edited }) {
   const { tx } = useI18n();
-  const live = edited && bill.status === 'open';
+  const live = bill.status === 'open';
   return (
     <div className="create-success">
       <header className="create-success-header">
@@ -485,22 +532,18 @@ function Success({ bill, edited }) {
       </header>
       <main className="create-success-body" id="main">
         <span className="stamp-mark" aria-hidden="true"><span>{tx({ ar: 'أبشر', en: 'Absher' })}</span></span>
-        <h1 className="page-title">{edited ? tx({ ar: 'حفظنا التعديلات.', en: 'Changes saved.' }) : tx({ ar: 'وصلت فاتورتك، أبشر.', en: 'We’ve got your bill.' })}</h1>
+        <h1 className="page-title">
+          {edited && !live ? tx({ ar: 'حفظنا التعديلات.', en: 'Changes saved.' }) : edited ? tx({ ar: 'حفظنا التعديلات، والفاتورة منشورة.', en: 'Changes saved, and the bill is live.' }) : tx({ ar: 'نُشرت فاتورتك، أبشر.', en: 'Your bill is live.' })}
+        </h1>
         <p className="page-copy">
           {live
-            ? tx({ ar: 'التعديلات ظاهرة الآن في الاكتشاف، وأُغلقت طلبات تحديث المبلغ.', en: 'Your changes are live in Discover, and update requests are closed.' })
-            : tx({ ar: 'فاتورتك الآن قيد المراجعة، وتظهر في الاكتشاف بعد الموافقة. المراجعة تتأكد من وضوح المعلومات، ولا تعني التحقق من الفاتورة لدى الجهة المصدرة.', en: 'Your bill is now in review and will appear in Discover once approved. Review checks the details are clear; it doesn’t mean the biller confirmed it.' })}
+            ? tx({ ar: 'تظهر الآن في الاكتشاف. يمكنك تعليمها مسدّدة أو إخفاؤها من فواتيري متى شئت.', en: 'It now appears in Discover. You can mark it paid or take it down from My bills at any time.' })
+            : tx({ ar: 'الفاتورة غير ظاهرة للزوار حالياً. يمكنك نشرها من فواتيري.', en: 'The bill isn’t visible to visitors right now. You can publish it from My bills.' })}
         </p>
-        {!live && (
-          <ol className="review-steps">
-            <li className="is-done"><span><CheckIcon size={14} weight="bold" aria-hidden="true" /></span>{tx({ ar: 'استلمنا فاتورتك', en: 'Received' })}</li>
-            <li className="is-current"><span><ClockIcon size={16} aria-hidden="true" /></span>{tx({ ar: 'قيد المراجعة', en: 'In review' })}</li>
-            <li><span className="num">3</span>{tx({ ar: 'تظهر في الاكتشاف، ونُعلمك بذلك', en: 'Appears in Discover, and we’ll tell you' })}</li>
-          </ol>
-        )}
         <div className="success-actions">
-          <Link to="/me" className="button-primary">{tx({ ar: 'فواتيري', en: 'My bills' })}</Link>
-          {!edited && <Link to="/bills/new" className="button-secondary" reloadDocument>{tx({ ar: 'أضف فاتورة أخرى', en: 'Add another bill' })}</Link>}
+          {live && <Link to={`/bill/${bill.id}`} className="button-primary"><ArrowSquareOutIcon size={18} aria-hidden="true" /> {tx({ ar: 'شاهد فاتورتك', en: 'See your bill' })}</Link>}
+          <Link to="/me" className={live ? 'button-secondary' : 'button-primary'}>{tx({ ar: 'فواتيري', en: 'My bills' })}</Link>
+          {!edited && <Link to="/bills/new" className="button-quiet" reloadDocument>{tx({ ar: 'أضف فاتورة أخرى', en: 'Add another bill' })}</Link>}
         </div>
       </main>
     </div>

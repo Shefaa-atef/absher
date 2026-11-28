@@ -12,7 +12,7 @@ const SAMPLE = {
   category: 'water',
   bio: { ar: 'أم تعيل أسرتها', en: 'Mother supporting her family' },
   biller_name: { ar: 'مياهنا', en: 'Miyahuna' },
-  amount_cents: 1835,
+  amount_fils: 18350,
   currency: 'JOD',
   reference: '0412 7783 19',
   due_date: '2026-12-13',

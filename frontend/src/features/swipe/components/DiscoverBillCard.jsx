@@ -43,7 +43,7 @@ export default function DiscoverBillCard({ bill, onReport, onZoom, onReadStory }
         )}
         <div className="discover-bill-amount">
           <span>{tx({ ar: 'المبلغ المطلوب', en: 'Amount due' })}</span>
-          <strong><bdi>{formatAmount(bill.amount_cents)}</bdi> <small>{tx(CURRENCY)}</small></strong>
+          <strong><bdi>{formatAmount(bill.amount_fils)}</bdi> <small>{tx(CURRENCY)}</small></strong>
         </div>
 
         <dl className="discover-bill-facts">

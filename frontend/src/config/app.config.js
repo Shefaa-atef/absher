@@ -9,9 +9,6 @@ export const appConfig = {
   edition: env.VITE_EDITION ?? 'demo', // 'demo' | 'publish'
 
   // 'local': everything runs in the browser with sample bills (no server needed).
-  // 'remote': the Express API + Supabase.
+  // 'remote': Supabase (database, storage and the report-bill Edge Function).
   dataSource: env.VITE_DATA_SOURCE === 'remote' ? 'remote' : 'local',
-
-  // '' means same origin (the Vite dev proxy). In production, the API's base URL.
-  apiUrl: env.VITE_API_URL || '',
 };

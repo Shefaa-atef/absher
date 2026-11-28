@@ -128,7 +128,7 @@ export default function BillCard({ bill, saved = false, onSave, onReport, onRead
           <div className="bill-card-total">
             <span>{tx({ ar: 'المبلغ المطلوب', en: 'Amount due' })}</span>
             <strong className="bill-card-amount">
-              <span className="num" dir="ltr">{formatAmount(bill.amount_cents)}</span>
+              <span className="num" dir="ltr">{formatAmount(bill.amount_fils)}</span>
               <small>{tx(CURRENCY)}</small>
             </strong>
           </div>

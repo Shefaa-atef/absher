@@ -230,7 +230,7 @@ export function JourneySpot({ kind }) {
     case 'pay': return <PaySpot ltr={!isRtl} />;
     case 'upload': return <UploadSpot />;
     case 'form': return <FormSpot />;
-    case 'review': return <ReviewSpot label={tx({ ar: 'مراجَعة', en: 'Checked' })} />;
+    case 'review': return <ReviewSpot label={tx({ ar: 'منشورة', en: 'Published' })} />;
     default: return null;
   }
 }

@@ -71,7 +71,7 @@ export default function BillImage({ bill, className = '' }) {
         </dl>
         <div className="bill-doc-total">
           <span>المبلغ المستحق</span>
-          <b dir="ltr">{formatAmount(bill.amount_cents)} JOD</b>
+          <b dir="ltr">{formatAmount(bill.amount_fils)} JOD</b>
         </div>
         <Barcode seed={bill.reference || bill.id || ''} />
       </div>

@@ -2,10 +2,11 @@
 export const CURRENCY = { ar: 'د.أ', en: 'JOD' };
 
 export const BILL_STATUS = {
-  pending_review: { ar: 'قيد المراجعة', en: 'In review' },
+  draft: { ar: 'غير منشورة: تحتاج صورة مغطّاة', en: 'Not published: needs a covered photo' },
   open: { ar: 'منشورة', en: 'Published' },
-  rejected: { ar: 'تحتاج إلى تعديل', en: 'Needs changes' },
-  hidden: { ar: 'مخفية', en: 'Hidden' },
+  paid: { ar: 'مسدّدة', en: 'Paid' },
+  withdrawn: { ar: 'أخفيتها', en: 'Taken down by you' },
+  rejected: { ar: 'أزالها الفريق', en: 'Removed by the team' },
   other: { ar: 'غير منشورة', en: 'Not published' },
   reported: { ar: 'منشورة، وصلها بلاغ', en: 'Published, reported' },
 };

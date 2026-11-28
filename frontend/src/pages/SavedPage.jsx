@@ -60,7 +60,7 @@ export default function SavedPage() {
                 <span className="saved-item-body">
                   <small>{tx(getCategory(bill.category).label)} · {bill.biller_name}</small>
                   <strong>{bill.bio}</strong>
-                  <span className="saved-item-amount"><span className="num" dir="ltr">{formatAmount(bill.amount_cents)}</span> {tx(CURRENCY)}</span>
+                  <span className="saved-item-amount"><span className="num" dir="ltr">{formatAmount(bill.amount_fils)}</span> {tx(CURRENCY)}</span>
                 </span>
               </Link>
               <div className="saved-item-actions">

@@ -19,7 +19,7 @@ export default function HelpSheet({ bill, onClose }) {
           <div className="help-sheet-bill">
             <div>
               <span>{tx(getCategory(bill.category).label)} · {bill.biller_name}</span>
-              <strong><span className="num" dir="ltr">{formatAmount(bill.amount_cents)}</span> {tx(CURRENCY)}</strong>
+              <strong><span className="num" dir="ltr">{formatAmount(bill.amount_fils)}</span> {tx(CURRENCY)}</strong>
             </div>
             <CopyReference reference={bill.reference} size="lg" />
           </div>

@@ -18,31 +18,43 @@ One account can do both.
 - **Requester**: posts a bill they need help with
 - **Payer**: swipes through open bills and pays some of them
 
-## Core flows
+## Core flows (Jordanian pilot)
 
-1. **Post a bill**: requester fills in biller, category, amount, due date and a short story, then uploads proof (a photo or PDF of the bill).
-2. **Review**: the bill waits in `pending_review` until it's verified, then becomes `open`. *(Manual or automatic: to decide.)*
-3. **Discover (swipe deck)**: the payer gets open bills they haven't swiped yet. Each swipe is recorded.
-4. **Pay**: a right swipe starts a payment. When it succeeds, the bill moves to `funded`, then to `paid` once the payment reaches the biller.
-5. **Close the loop**: the requester sees who helped (unless anonymous) and can send a thank-you.
+1. **Post a bill**: the requester photographs the bill and covers their personal details on it in
+   the browser. Only the covered copy is uploaded. They type the biller, bill number, amount (JOD,
+   up to 3 decimals) and a short story, then publish. There is no approval step.
+2. **Discover (swipe deck)**: visitors browse open bills without an account. Swipes and saved
+   bills stay on their device.
+3. **Pay**: a right swipe shows how to pay the biller directly (bank app, wallet, eFAWATEERcom).
+   Absher never handles money.
+4. **Report**: anyone can say a bill was paid, partly paid or is wrong. Reports are claims: they
+   move a bill down the deck and notify the owner, nothing more.
+5. **Resolve**: the owner marks the bill paid or takes it down; the team can remove it after a
+   report.
 
 ## Bill lifecycle
 
 ```
-draft -> pending_review -> open -> funded -> paid
-                       \-> rejected
-                 open  -> expired   (due date passed, nobody paid)
+draft (legacy, needs a covered photo) -> open
+open <-> paid          (owner or team)
+open <-> withdrawn     (owner)
+any  ->  rejected      (team takes it down; team can restore)
 ```
+
+## Decided for the pilot
+
+- Money goes straight from the helper to the biller. No payment provider, no donor accounts.
+- Photos only (JPEG / PNG). PDFs later.
+- No admin approval: the owner's confirmation publishes the bill. Moderation happens after
+  publication, through reports.
+- Covering personal details is manual and the owner's responsibility. Optional OCR suggestions may
+  come later ([CUTOVER.md](CUTOVER.md), "Later").
 
 ## Open questions
 
-These decide parts of the schema and the payments module, so settle them early.
-
-- [ ] **Where does the money go?** Paying the biller directly cuts fraud a lot. Sending money to the requester is simpler but riskier.
-- [ ] **Full or partial funding?** Does one payer cover the whole bill, or can several chip in? (The schema allows several payments per bill.)
-- [ ] **Payment provider?** Which provider, and is it available in the launch country?
-- [ ] **Verification**: how is a bill confirmed as real (manual review, the biller's API, OCR)?
-- [ ] **Photo privacy check**: a future AI feature may detect personal information in uploaded photos before publication. This is not implemented; decide what is detected, how users can correct it, and how to avoid storing unnecessary image data.
+- [ ] **Verification**: how is a bill confirmed as real (the biller's API, OCR, partner checks)?
+- [ ] **Data protection**: review the Jordanian Personal Data Protection Law before collecting real
+      bills (see the checklist in [CUTOVER.md](CUTOVER.md)).
 - [ ] **Identity / KYC**: what checks do requesters and payers need?
 - [ ] **Fees**: does the platform take a cut, or ask for an optional tip?
 - [ ] **Anonymity**: can payers stay anonymous? Can requesters?

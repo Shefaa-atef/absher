@@ -16,9 +16,9 @@ const demoPhotos = {
 
 const amounts = [
   { id: 'all', label: { ar: 'كل المبالغ', en: 'Any amount' }, test: () => true },
-  { id: 'lt50', label: { ar: 'أقل من 50 د.أ', en: 'Under 50 JOD' }, test: (bill) => bill.amount_cents < 5000 },
-  { id: '50-150', label: { ar: '50 – 150 د.أ', en: '50 – 150 JOD' }, test: (bill) => bill.amount_cents >= 5000 && bill.amount_cents <= 15000 },
-  { id: 'gt150', label: { ar: 'أكثر من 150 د.أ', en: 'Over 150 JOD' }, test: (bill) => bill.amount_cents > 15000 },
+  { id: 'lt50', label: { ar: 'أقل من 50 د.أ', en: 'Under 50 JOD' }, test: (bill) => bill.amount_fils < 50000 },
+  { id: '50-150', label: { ar: '50 – 150 د.أ', en: '50 – 150 JOD' }, test: (bill) => bill.amount_fils >= 50000 && bill.amount_fils <= 150000 },
+  { id: 'gt150', label: { ar: 'أكثر من 150 د.أ', en: 'Over 150 JOD' }, test: (bill) => bill.amount_fils > 150000 },
 ];
 
 export default function DiscoverPage() {

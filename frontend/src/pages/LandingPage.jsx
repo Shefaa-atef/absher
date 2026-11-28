@@ -55,7 +55,7 @@ const reportKinds = [
   {
     icon: ShieldWarningIcon,
     title: { ar: 'معلوماتها غير صحيحة', en: 'The details are wrong' },
-    text: { ar: 'تنتقل إلى آخر القائمة ويراجعها الفريق، ثم تُعاد كما كانت أو تُخفى.', en: 'It moves to the end and the team reviews it, then restores or hides it.' },
+    text: { ar: 'تنتقل إلى آخر القائمة ويطّلع عليها الفريق، ثم تُعاد كما كانت أو تُزال.', en: 'It moves to the end and the team looks at it, then restores or removes it.' },
   },
 ];
 
@@ -159,8 +159,8 @@ export default function LandingPage() {
             <h2 id="reports-title" className="section-title">{tx({ ar: 'سدّدت فاتورة؟ أخبرنا لتبقى القائمة صادقة.', en: 'Paid a bill? Tell us, so the list stays honest.' })}</h2>
             <p className="section-lede">
               {tx({
-                ar: 'البلاغ لا يحذف الفاتورة ولا يغيّر مبلغها. هو إشارة للزائر التالي، ولفريق أبشر الذي يراجعها. كل بطاقة فيها زر إبلاغ، ولا يحتاج حساباً.',
-                en: 'A report never deletes a bill or changes its amount. It’s a signal for the next visitor and for the Absher team who review it. Every card has a report button, no account needed.',
+                ar: 'البلاغ لا يحذف الفاتورة ولا يغيّر مبلغها. هو إشارة للزائر التالي، ولفريق أبشر الذي يتابع البلاغات. كل بطاقة فيها زر إبلاغ، ولا يحتاج حساباً.',
+                en: 'A report never deletes a bill or changes its amount. It’s a signal for the next visitor and for the Absher team, who follow up on reports. Every card has a report button, no account needed.',
               })}
             </p>
             <ul className="icon-list">
@@ -215,15 +215,15 @@ export default function LandingPage() {
             <h2 id="owner-title" className="section-title">{tx({ ar: 'عندك فاتورة صعب تسديدها؟', en: 'Struggling with a bill?' })}</h2>
             <p className="section-lede">
               {tx({
-                ar: 'انشرها في خمس دقائق. ترى بطاقتك وهي تتشكّل أمامك أثناء الكتابة، ثم ترسلها للمراجعة، ونُعلمك حين تُنشر أو إن احتاجت تعديلاً.',
-                en: 'Post it in five minutes. You see your card take shape as you type, send it for review, and we let you know when it’s live or needs a change.',
+                ar: 'انشرها في خمس دقائق. تغطي بياناتك في الصورة، وترى بطاقتك وهي تتشكّل أمامك أثناء الكتابة، ثم تنشرها بنفسك فوراً.',
+                en: 'Post it in five minutes. You cover your details on the photo, watch your card take shape as you type, then publish it yourself straight away.',
               })}
             </p>
             <ol className="owner-steps">
               <li>{tx({ ar: 'صوّر الفاتورة وغطِّ بياناتك الشخصية', en: 'Photograph the bill and cover your personal details' })}</li>
               <li>{tx({ ar: 'أدخل الجهة ورقم الفاتورة والمبلغ', en: 'Enter the biller, bill number and amount' })}</li>
               <li>{tx({ ar: 'اكتب نبذة قصيرة، وحكايتك إن أردت', en: 'Write a short line, and your story if you like' })}</li>
-              <li>{tx({ ar: 'راجع بطاقتك وأرسلها للمراجعة', en: 'Check your card and send it for review' })}</li>
+              <li>{tx({ ar: 'راجع بطاقتك وانشرها', en: 'Check your card and publish it' })}</li>
             </ol>
             <Link to={addBillPath} className="button-copper button-large">{tx({ ar: 'أضف فاتورتك', en: 'Add your bill' })}</Link>
           </div>

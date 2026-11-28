@@ -3,8 +3,11 @@ import {
   ArrowClockwiseIcon,
   ArrowSquareOutIcon,
   BellIcon,
+  CameraIcon,
   ChartPieSliceIcon,
   CheckCircleIcon,
+  EyeIcon,
+  EyeSlashIcon,
   FileTextIcon,
   GearSixIcon,
   PencilSimpleLineIcon,
@@ -17,6 +20,7 @@ import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { useToast } from '../components/ui/Toast.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { data } from '../data/index.js';
+import { canMove, EDITABLE_STATUSES } from '../data/billStatus.js';
 import BillImage from '../features/bills/components/BillImage.jsx';
 import { getCategory } from '../features/bills/categories.js';
 import { useI18n } from '../i18n/I18nProvider.jsx';
@@ -71,17 +75,40 @@ export default function AccountPage() {
 }
 
 function statusOf(bill) {
-  if (bill.status === 'pending_review') return [BILL_STATUS.pending_review, 'status-pending'];
-  if (bill.status === 'rejected') return [BILL_STATUS.rejected, 'status-neutral'];
+  if (bill.status === 'draft') return [BILL_STATUS.draft, 'status-pending'];
+  if (bill.status === 'rejected') return [BILL_STATUS.rejected, 'status-warn'];
+  if (bill.status === 'paid') return [BILL_STATUS.paid, 'status-open'];
+  if (bill.status === 'withdrawn') return [BILL_STATUS.withdrawn, 'status-neutral'];
   if (bill.status !== 'open') return [BILL_STATUS.other, 'status-neutral'];
   if (bill.low_priority) return [BILL_STATUS.reported, 'status-warn'];
   return [BILL_STATUS.open, 'status-open'];
 }
 
+const STATUS_ACTIONS = [
+  { to: 'paid', icon: CheckCircleIcon, label: { ar: 'سُدّدت', en: 'Mark paid' }, done: { ar: 'علّمناها مسدّدة. شكراً لمن ساعد.', en: 'Marked as paid. Thanks to whoever helped.' } },
+  { to: 'withdrawn', icon: EyeSlashIcon, label: { ar: 'أخفِها', en: 'Take down' }, done: { ar: 'أُخفيت الفاتورة عن الزوار.', en: 'The bill is hidden from visitors.' } },
+  { to: 'open', icon: EyeIcon, label: { ar: 'انشرها مجدداً', en: 'Publish again' }, done: { ar: 'الفاتورة منشورة مجدداً.', en: 'The bill is live again.' } },
+];
+
 function MyBills() {
-  const { tx, lang } = useI18n();
+  const { tx, txError, lang } = useI18n();
+  const notify = useToast();
   const { loading, error, value, reload } = useLoad(() => data.bills.mine());
   const bills = value?.bills ?? [];
+  const [busyId, setBusyId] = useState(null);
+
+  async function move(bill, action) {
+    setBusyId(bill.id);
+    try {
+      await data.bills.setStatus(bill.id, action.to);
+      notify(tx(action.done));
+      reload();
+    } catch (moveError) {
+      notify(txError(moveError, { ar: 'تعذّر تغيير حالة الفاتورة.', en: 'Couldn’t change the bill’s status.' }));
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   if (loading) return <div className="page-loading" aria-busy="true"><span className="loading-mark" />{tx({ ar: 'جارٍ تحميل فواتيرك…', en: 'Loading your bills…' })}</div>;
   if (error) {
@@ -108,9 +135,29 @@ function MyBills() {
       {bills.map((bill) => {
         const [status, statusClass] = statusOf(bill);
         const partial = bill.partial_reports ?? [];
+        const editable = EDITABLE_STATUSES.includes(bill.status);
+        // Going live needs a covered photo; without one, the owner adds it through Edit.
+        const actions = STATUS_ACTIONS.filter((action) => canMove(bill.status, action.to, { owner: true }) && (action.to !== 'open' || bill.photo_path));
         return (
           <li key={bill.id} className="owner-bill">
-            {partial.length > 0 && (
+            {editable && !bill.photo_path && (
+              <div className="owner-bill-alert">
+                <p>
+                  <CameraIcon size={20} aria-hidden="true" />
+                  <span>{tx({ ar: 'لا تظهر صورة لهذه الفاتورة. أضف صورة مع تغطية بياناتك الشخصية', en: 'This bill has no photo. Add one with your personal details covered' })}{bill.status === 'draft' ? tx({ ar: '، ثم انشرها.', en: ', then publish it.' }) : '.'}</span>
+                </p>
+                <Link to={`/bills/${bill.id}/edit`} className="button-copper button-small">{tx({ ar: 'أضف الصورة', en: 'Add the photo' })}</Link>
+              </div>
+            )}
+            {bill.status === 'rejected' && (
+              <div className="owner-bill-alert">
+                <p>
+                  <ShieldWarningIcon size={20} aria-hidden="true" />
+                  <span>{tx({ ar: 'أزال فريق أبشر هذه الفاتورة بعد بلاغ أو مراجعة. لا يمكن تعديلها أو نشرها مجدداً.', en: 'The Absher team removed this bill after a report or a check. It can’t be edited or published again.' })}</span>
+                </p>
+              </div>
+            )}
+            {partial.length > 0 && editable && (
               <div className="owner-bill-alert">
                 <p>
                   <ChartPieSliceIcon size={20} aria-hidden="true" />
@@ -133,13 +180,18 @@ function MyBills() {
                 </p>
                 <h2 dir="auto">{bill.bio}</h2>
                 <p>
-                  <span className="num" dir="ltr">{formatAmount(bill.amount_cents)}</span> {tx(CURRENCY)} · {tx({ ar: 'رقم', en: 'No.' })} <bdi dir="ltr" className="num">{bill.reference}</bdi>
+                  <span className="num" dir="ltr">{formatAmount(bill.amount_fils)}</span> {tx(CURRENCY)} · {tx({ ar: 'رقم', en: 'No.' })} <bdi dir="ltr" className="num">{bill.reference}</bdi>
                 </p>
               </div>
               <div className="owner-bill-actions">
                 {bill.reports_count > 0 && <span className="owner-bill-reports">{tx({ ar: '{count} بلاغ', en: '{count} reports' }, { count: bill.reports_count })}</span>}
                 {bill.status === 'open' && <Link to={`/bill/${bill.id}`} className="button-quiet"><ArrowSquareOutIcon size={18} aria-hidden="true" /> {tx({ ar: 'عرض', en: 'View' })}</Link>}
-                <Link to={`/bills/${bill.id}/edit`} className="button-secondary button-small"><PencilSimpleLineIcon size={18} aria-hidden="true" /> {tx({ ar: 'تعديل', en: 'Edit' })}</Link>
+                {actions.map((action) => (
+                  <button key={action.to} type="button" className="button-quiet" onClick={() => move(bill, action)} disabled={busyId === bill.id}>
+                    <action.icon size={18} aria-hidden="true" /> {tx(action.label)}
+                  </button>
+                ))}
+                {editable && <Link to={`/bills/${bill.id}/edit`} className="button-secondary button-small"><PencilSimpleLineIcon size={18} aria-hidden="true" /> {tx({ ar: 'تعديل', en: 'Edit' })}</Link>}
               </div>
             </div>
           </li>
@@ -160,23 +212,31 @@ const NOTIFICATION_TEXT = {
   false: {
     icon: ShieldWarningIcon,
     title: { ar: 'بلاغ حول دقة المعلومات', en: 'Accuracy report' },
-    text: { ar: 'أبلغ زائر أن معلومات فاتورتك قد تكون غير صحيحة. سيراجعها فريق أبشر، ويمكنك تعديلها الآن.', en: 'A visitor says your bill’s details may be wrong. The Absher team will review it, and you can edit it now.' },
+    text: { ar: 'أبلغ زائر أن معلومات فاتورتك قد تكون غير صحيحة. راجعها وصحّحها الآن، فقد يزيلها فريق أبشر إن ثبت الخطأ.', en: 'A visitor says your bill’s details may be wrong. Check and correct them now: the Absher team may remove the bill if they are wrong.' },
     cta: { ar: 'راجع الفاتورة', en: 'Review the bill' },
     edit: true,
   },
   approved: {
     icon: CheckCircleIcon,
-    title: { ar: 'نُشرت فاتورتك', en: 'Your bill is published' },
-    text: { ar: 'فاتورتك الآن ظاهرة في الاكتشاف.', en: 'Your bill now appears in Discover.' },
+    title: { ar: 'فاتورتك منشورة', en: 'Your bill is published' },
+    text: { ar: 'فاتورتك ظاهرة في الاكتشاف.', en: 'Your bill appears in Discover.' },
     cta: { ar: 'عرض الفاتورة', en: 'View the bill' },
     edit: false,
   },
+  // Sent before the pilot, when bills were reviewed before publishing.
   rejected: {
     icon: XCircleIcon,
-    title: { ar: 'لم تُنشر فاتورتك بعد', en: 'Your bill needs changes' },
-    text: { ar: 'تحتاج إلى تعديل قبل النشر. تأكد من وضوح الصورة ومطابقة الرقم والمبلغ، ثم أعد إرسالها.', en: 'It needs changes before it can be published. Check the photo is clear and the number and amount match, then send it again.' },
+    title: { ar: 'فاتورتك تحتاج إلى تعديل', en: 'Your bill needs changes' },
+    text: { ar: 'تأكد من وضوح الصورة وتغطية بياناتك ومطابقة الرقم والمبلغ، ثم انشرها.', en: 'Check the photo is clear, your details are covered and the number and amount match, then publish it.' },
     cta: { ar: 'عدّل الفاتورة', en: 'Edit the bill' },
     edit: true,
+  },
+  removed: {
+    icon: XCircleIcon,
+    title: { ar: 'أزال الفريق فاتورتك', en: 'The team removed your bill' },
+    text: { ar: 'بعد بلاغ أو مراجعة، أزال فريق أبشر فاتورتك ولم تعد ظاهرة للزوار.', en: 'After a report or a check, the Absher team took your bill down. Visitors can no longer see it.' },
+    cta: { ar: 'فواتيري', en: 'My bills' },
+    link: '/me',
   },
 };
 
@@ -200,7 +260,7 @@ function Notifications() {
       <div className="empty-state">
         <span className="empty-icon"><BellIcon size={26} aria-hidden="true" /></span>
         <h2>{tx({ ar: 'لا إشعارات حالياً', en: 'No notifications' })}</h2>
-        <p>{tx({ ar: 'نُعلمك هنا حين تُراجع فاتورتك أو يصل بلاغ عنها.', en: 'We’ll tell you here when your bill is reviewed or reported.' })}</p>
+        <p>{tx({ ar: 'نُعلمك هنا حين يصل بلاغ عن فاتورتك أو يتخذ الفريق قراراً بشأنها.', en: 'We’ll tell you here when your bill is reported or the team acts on it.' })}</p>
       </div>
     );
   }
@@ -209,7 +269,10 @@ function Notifications() {
     <ul className="notifications">
       {notifications.map((item) => {
         const meta = NOTIFICATION_TEXT[item.kind];
+        if (!meta) return null;
         const Icon = meta.icon;
+        // Edit links only help while the bill can still be edited.
+        const href = meta.link ?? (meta.edit && EDITABLE_STATUSES.includes(item.bill?.status) ? `/bills/${item.bill?.id}/edit` : item.bill?.status === 'open' ? `/bill/${item.bill?.id}` : '/me');
         return (
           <li key={item.id} className={unreadAtOpen.has(item.id) ? 'is-unread' : ''}>
             <span className="notification-icon"><Icon size={22} aria-hidden="true" /></span>
@@ -221,8 +284,8 @@ function Notifications() {
               <p>{tx(meta.text)}</p>
               {item.bill && (
                 <>
-                  <p className="notification-bill">{item.bill.bio} · <span className="num" dir="ltr">{formatAmount(item.bill.amount_cents)}</span> {tx(CURRENCY)}</p>
-                  <Link to={meta.edit ? `/bills/${item.bill.id}/edit` : `/bill/${item.bill.id}`} className="text-link">{tx(meta.cta)}</Link>
+                  <p className="notification-bill">{item.bill.bio} · <span className="num" dir="ltr">{formatAmount(item.bill.amount_fils)}</span> {tx(CURRENCY)}</p>
+                  <Link to={href} className="text-link">{tx(meta.cta)}</Link>
                 </>
               )}
             </div>

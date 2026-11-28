@@ -1,17 +1,19 @@
 {
   "name": "workspace-root",
   "private": true,
-  "description": "Absher monorepo. App identity is configured by the frontend and backend environment files.",
+  "description": "Absher monorepo. App identity is configured by the frontend environment files.",
   "workspaces": [
     "frontend",
     "backend"
   ],
   "scripts": {
-    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w backend\" \"npm run dev -w frontend\"",
-    "dev:frontend": "npm run dev -w frontend",
-    "dev:backend": "npm run dev -w backend",
+    "dev": "npm run dev -w frontend",
+    "dev:publish": "npm run dev:publish -w frontend",
+    "dev:legacy-api": "npm run dev -w backend",
     "build:demo": "npm run build:demo -w frontend",
-    "build:publish": "npm run build:publish -w frontend"
+    "build:publish": "npm run build:publish -w frontend",
+    "test": "node --test \"frontend/src/**/*.test.js\" supabase/tests/report.test.mjs",
+    "test:db": "node --test supabase/tests/db.test.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

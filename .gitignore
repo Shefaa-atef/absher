@@ -10,6 +10,9 @@ coverage/
 .env
 .env.local
 .env.*.local
+# Service-role key for supabase/scripts/photo-maintenance.mjs, and Edge Function secrets
+supabase/.env.maintenance
+supabase/functions/.env
 
 # Supabase CLI local state
 supabase/.branches/

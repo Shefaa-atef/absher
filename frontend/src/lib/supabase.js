@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
-// The frontend uses Supabase for auth and proof uploads only. All data goes through the Express API.
+// The browser's Supabase client, with the public anon / publishable key only (never a service key).
+// Row Level Security and the database functions decide what it may read and write.
 // Created on first use so the in-browser demo (VITE_DATA_SOURCE=local) never needs Supabase keys.
 let client;
 

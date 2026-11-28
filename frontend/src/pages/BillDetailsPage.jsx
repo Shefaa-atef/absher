@@ -71,7 +71,7 @@ export default function BillDetailsPage() {
             </p>
           )}
           <h1 className="bill-details-title" dir="auto">{bill.bio}</h1>
-          <p className="bill-details-amount"><span className="num" dir="ltr">{formatAmount(bill.amount_cents)}</span> <small>{tx(CURRENCY)}</small></p>
+          <p className="bill-details-amount"><span className="num" dir="ltr">{formatAmount(bill.amount_fils)}</span> <small>{tx(CURRENCY)}</small></p>
           <dl className="bill-details-facts">
             <div><dt><BuildingsIcon size={18} aria-hidden="true" /> {tx({ ar: 'الجهة المصدرة', en: 'Biller' })}</dt><dd dir="auto">{bill.biller_name}</dd></div>
             <div><dt><CalendarBlankIcon size={18} aria-hidden="true" /> {tx({ ar: 'آخر موعد للسداد', en: 'Due by' })}</dt><dd className={bill.due_date ? 'num' : ''}>{bill.due_date || tx({ ar: 'غير محدد', en: 'Not given' })}</dd></div>

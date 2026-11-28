@@ -1,12 +1,5 @@
-// Money is stored as integer cents everywhere (DB, API, UI state). Format only for display.
-export function formatMoney(amountCents, currency = 'JOD', locale = undefined) {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format((amountCents ?? 0) / 100);
-}
-
-// Plain number with two decimals ("42.80"); the currency word is printed separately.
-export function formatAmount(amountCents) {
-  return ((amountCents ?? 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+// Amounts are integer fils (1 JOD = 1000 fils); see ./money.js. The currency word is printed separately.
+export { formatAmount } from './money.js';
 
 const UNITS = [
   ['year', 365 * 24 * 60],

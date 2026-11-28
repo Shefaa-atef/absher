@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
-// Things kept on this device only, in both data modes: saved bills and the anonymous reporter id.
-// Visitors don't need an account to save or report.
+// Things kept on this device only, in both data modes: saved bills, swipes and the anonymous
+// reporter id. Visitors don't need an account to save, swipe or report, and none of this is sent
+// to the server (the reporter id only as a salted hash, see supabase/functions/report-bill).
 const KEY = 'absher:device:v1';
+const MAX_SWIPES = 300;
 const listeners = new Set();
 
 function randomId() {
@@ -12,11 +14,11 @@ function randomId() {
 function read() {
   try {
     const parsed = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (parsed?.clientId) return { saved: [], reported: [], reportLog: [], ...parsed };
+    if (parsed?.clientId) return { saved: [], reported: [], reportLog: [], swiped: [], ...parsed };
   } catch {
     // Storage blocked or corrupted: fall through to a fresh state.
   }
-  return { clientId: randomId(), saved: [], reported: [], reportLog: [] };
+  return { clientId: randomId(), saved: [], reported: [], reportLog: [], swiped: [] };
 }
 
 let state = read();
@@ -50,6 +52,11 @@ export const device = {
     write({ ...state, reported: [...state.reported, `${billId}:${type}`], reportLog: [...recent, Date.now()] });
   },
   recentReports: (windowMs) => state.reportLog.filter((time) => Date.now() - time < windowMs).length,
+  // Bills swiped on this device, newest first, so the deck can show unseen bills first next time.
+  recordSwipe(billId) {
+    write({ ...state, swiped: [billId, ...state.swiped.filter((id) => id !== billId)].slice(0, MAX_SWIPES) });
+  },
+  swipedIds: () => new Set(state.swiped),
   subscribe(listener) {
     listeners.add(listener);
     return () => listeners.delete(listener);

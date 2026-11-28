@@ -1,85 +1,113 @@
 # Architecture
 
 ```
- Browser (React / Vite)
-   |  Supabase Auth (sign in / sign up)  ------------------>  Supabase Auth
-   |
-   |  /api/*  + "Authorization: Bearer <supabase access token>"
-   v
- Express API (Node.js)
-   |-- requireAuth: verifies the token with Supabase
-   |-- modules: profiles, bills, swipes, payments, reports, notifications, admin
-   v
- Supabase Postgres (service-role key, server side only)  + Storage (bill proofs)
+ Browser (React / Vite), public anon key only
+   |-- Supabase Auth ............................. email sign-in for bill owners and admins
+   |-- PostgREST
+   |     public_bills view ....................... visitors: open bills, publishable fields only
+   |     tables under RLS + column grants ........ owners: own profile, bills, notifications
+   |     database functions (security definer) ... every write and every admin read
+   |-- Storage: bill-photos (private) ............ covered JPEGs, short-lived signed links
+   '-- Edge Function: report-bill ................ anonymous reports -> submit_report (service role)
 ```
+
+There is no application server. The old Express API in `backend/` stays in the repo only until the
+cutover is complete (see [CUTOVER.md](CUTOVER.md)); nothing in the frontend calls it.
 
 ## Rules
 
-- **The frontend uses Supabase only for auth.** All data reads and writes go through the Express API.
-  The one exception is uploading a bill's proof file, which goes straight to Storage through a one-time URL the API hands out.
-- **The service-role key never leaves the backend.** The frontend only has the public anon key.
-- **Row Level Security is on for every table** as a second line of defence, even though the API uses the service role.
-- **The app name is never hardcoded.** Read it from `frontend/src/config/app.config.js` or `backend/src/config/index.js`.
+- **The browser only ever has the public anon / publishable key.** Service-role keys live in the
+  Edge Function's environment and in the maintainer's `supabase/.env.maintenance`, nowhere else.
+- **Access is decided in the database.** RLS picks rows, column grants pick columns, and the
+  functions in `supabase/migrations/20261128000400_pilot_functions.sql` check the caller, admin
+  role (from `profiles.is_admin`, never from the request), ownership, allowed status changes and
+  input themselves.
+- **Originals never leave the browser.** The owner covers personal details, the photo is
+  re-encoded, and only that copy is uploaded (see "Photos" below).
+- **Reports are claims.** They reorder the deck and notify owners; they never change an amount,
+  mark a bill paid or hide it. Only owners and admins do that.
+- **The app name is never hardcoded.** Read it from `frontend/src/config/app.config.js`.
 
 ## Data modes
 
-The frontend reads and writes through one interface, `frontend/src/data/index.js`, with two implementations:
+The frontend reads and writes through one interface, `frontend/src/data/index.js`, with two
+implementations that follow the same rules:
 
 | `VITE_DATA_SOURCE` | Used by | What it does |
 |---|---|---|
-| `local` | `.env.demo` (`npm run dev`, `build:demo`) | Runs entirely in the browser with sample bills in localStorage. No server or keys needed. Sign-in is instant (no email). |
-| `remote` | `.env.publish` (`build:publish`) | Express API + Supabase, as described above. |
+| `local` | `.env.demo` (`npm run dev`, `build:demo`) | Runs in the browser with sample bills in localStorage. No keys needed. Sign-in is instant. |
+| `remote` | `.env.publish` (`npm run dev:publish`, `build:publish`) | Supabase, as above. |
 
-Saved bills and the anonymous reporter id are kept on the visitor's device in both modes (`data/device.js`).
+Saved bills, swipes and the anonymous reporter id are kept on the visitor's device in both modes
+(`data/device.js`). Error codes are shared too (`data/errors.js`): the database raises
+`bill.invalid.amount` and the page shows it in Arabic or English.
 
-## API endpoints
+## How each operation reaches the database
 
-Visitors browse, save and report without an account. Only bill owners and admins sign in.
+| Who | Operation | Route |
+|---|---|---|
+| anyone | Discover feed, saved bills | `select` on `public_bills` |
+| anyone | One bill | `rpc get_bill` (full view for its owner and admins) |
+| anyone | Report a bill | Edge Function `report-bill` → `submit_report` |
+| anyone | Bill photo | `storage.createSignedUrls` (10 minutes; policy allows open bills, own uploads, admins) |
+| owner | Profile | `select` / `update` on `profiles` (name, city, bio only) |
+| owner | My bills | `rpc my_bills` (with report counts and open "partly paid" notes) |
+| owner | Post a bill | upload to `bill-photos`, then `rpc create_bill` (published at once) |
+| owner | Edit a bill | optional upload, then `rpc update_bill`; the old photo is deleted |
+| owner | Mark paid, take down, publish again | `rpc set_bill_status` |
+| owner | Notifications | `select` on `notifications`, `update` of `read` only |
+| admin | All bills, reports, owners, stats | `rpc admin_bills`, `admin_reports`, `admin_owners`, `admin_stats` |
+| admin | Take down / restore, close a report | `rpc set_bill_status`, `admin_resolve_report` |
 
-| Method | Path | Auth | Purpose |
-|---|---|---|---|
-| GET | `/api/health` | no | Liveness check, returns app name + edition |
-| GET | `/api/bills/feed` | optional | Open bills, newest first; reported ("low priority") bills last. Signed-in owners don't see their own |
-| GET | `/api/bills/:id` | optional | One open bill (owners also see their own unpublished bills) |
-| POST | `/api/reports` | no | Report a bill `{ billId, type: paid \| partial \| false, note?, clientId }`. One per type per browser, rate limited by browser and IP |
-| GET | `/api/profiles/me` | yes | Current user's profile (includes `is_admin`) |
-| PATCH | `/api/profiles/me` | yes | Update own profile |
-| GET | `/api/bills/mine` | yes | Bills I posted, with report counts and open "partly paid" notes |
-| POST | `/api/bills/proof-upload-url` | yes | One-time URL for uploading a bill's proof to Storage |
-| POST | `/api/bills` | yes | Post a new bill (goes to review) |
-| PATCH | `/api/bills/:id` | yes | Edit my bill; closes open "partly paid" reports; a rejected bill goes back to review |
-| GET | `/api/notifications` | yes | My notifications (review decisions, reports) |
-| POST | `/api/notifications/read` | yes | Mark all as read |
-| POST | `/api/swipes` | yes | Record a swipe for signed-in visitors `{ billId, direction }` |
-| POST | `/api/payments` | yes | Start paying a bill (not wired to a provider yet) |
-| GET | `/api/payments/mine` | yes | Payments I made |
-| GET | `/api/admin/review` | admin | Bills waiting for review |
-| POST | `/api/admin/bills/:id/status` | admin | `{ status: open \| rejected \| pending_review }`; notifies the owner when leaving review |
-| GET | `/api/admin/reports?show=open\|all` | admin | Reports with their bills |
-| POST | `/api/admin/reports/:id/resolve` | admin | `{ resolution: restored \| upheld \| dismissed }`; upholding a "false" report hides the bill |
-| GET | `/api/admin/bills` | admin | All bills with report counts and priority |
-| GET | `/api/admin/owners` | admin | Bill owners (emails masked) |
-| GET | `/api/admin/stats` | admin | Counts and totals |
+## Bill lifecycle
 
-"Paid" and "false" reports are unverified claims: they move a bill to the end of the deck until an admin
-restores it or dismisses the report. They never change the amount or delete the bill.
+| Status | Meaning | Visible to visitors |
+|---|---|---|
+| `draft` | Legacy bill waiting for a covered photo | no |
+| `open` | Published | yes |
+| `paid` | Resolved by the owner or the team | no |
+| `withdrawn` | Taken down by the owner | no |
+| `rejected` | Removed by the team; owners can't undo or edit it | no |
 
-## Future AI scope
+Allowed moves are listed once in `frontend/src/data/billStatus.js` and enforced by
+`set_bill_status`. Owners: draft → open, open → paid / withdrawn, withdrawn → open, paid → open
+(going live needs a photo). Admins: take down (→ rejected) from any state, restore rejected → open,
+open ↔ paid. Owners get a notification when the team removes or restores their bill, and when a
+visitor reports it as partly paid or wrong.
 
-There is no chatbot or AI API in the app. A future image-privacy check may flag personal information
-in uploaded bill photos before publication; that feature is not implemented yet.
+## Photos
 
-Bill references and short bios are public fields. The follow-up migration adds them without changing
-existing rows; newly posted bills require both fields.
+`frontend/src/features/photos/`:
+
+1. `decodePhoto` accepts JPEG or PNG up to 15 MB, at least 400 px on the short side and at most
+   50 MP, applying the camera's rotation. PDFs are refused with a clear message.
+2. `PhotoEditor` lets the owner drag black covers over personal details, rotate, undo, and move
+   or resize covers from the keyboard.
+3. `exportCovered` paints the photo and the covers into a new canvas and re-encodes it as JPEG,
+   at most 2000 px and 900 KB. The covers become pixels; nothing under them survives, and
+   re-encoding drops EXIF and GPS metadata.
+4. The owner sees the exported file itself and must confirm they checked all of it.
+5. `remote.js` uploads it as `<random uuid>.jpg`. The name never contains the owner id because it
+   appears in public links. Storage records the uploader, and `create_bill` checks it.
+
+The original stays in memory only while the editor is open and is released afterwards. This is a
+trust-based pilot: nothing can prove a photo is fully covered, so the app says so, visitors can
+report, and the team can take bills down.
 
 ## Folder conventions
 
-**Backend** (`backend/src/modules/<name>/`): each feature is one folder:
+**Frontend**: data access lives in `src/data/` (never call Supabase from a page).
+`src/features/<name>/` holds a feature's components, hooks and pure logic (with `*.test.js` next
+to it); `pages/` only put features together. Shared UI goes in `components/ui/`, marketing
+illustrations in `components/illustrations/`.
 
-- `<name>.routes.js`: Express router, URLs only
-- `<name>.controller.js`: reads the request, sends the response
-- `<name>.service.js`: business logic and database calls
+**Supabase**:
 
-**Frontend**: data access lives in `src/data/` (never call `fetch` or Supabase from a page).
-`src/features/<name>/` holds a feature's components and hooks; `pages/` only put features together.
-Shared UI goes in `components/ui/`, marketing illustrations in `components/illustrations/`.
+```
+migrations/   schema, access rules and functions, applied in order
+functions/    Edge Functions (Deno); _shared/ holds pure helpers that Node tests too
+tests/        npm test (helpers) and npm run test:db (migrations + access rules in PGlite)
+rollback/     hand-run SQL to undo the pilot cutover
+cutover/      read-only inventory queries
+scripts/      maintainer tools that need the service-role key
+```
