@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
 import LandingPage from '../pages/LandingPage.jsx';
@@ -12,9 +12,12 @@ import AccountPage from '../pages/AccountPage.jsx';
 import AdminPage from '../pages/AdminPage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 
+// The GitHub Pages demo uses hash routes so static hosting can serve refreshed links.
+const Router = import.meta.env.BASE_URL === '/' ? BrowserRouter : HashRouter;
+
 export default function AppRouter() {
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         {/* Full-screen flows without the site header */}
         <Route element={<ProtectedRoute />}>
@@ -44,6 +47,6 @@ export default function AppRouter() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
-    </BrowserRouter>
+    </Router>
   );
 }

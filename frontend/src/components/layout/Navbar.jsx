@@ -42,7 +42,7 @@ export default function Navbar() {
     <header className="navbar">
       <div className="navbar-inner">
         <Link to="/" className="navbar-brand" aria-label={tx({ ar: '{name}، الصفحة الرئيسية', en: '{name}, home' }, { name: appConfig.name })}>
-          <img src="/brand/absher-teal-logo.png" alt={appConfig.name} />
+          <img src={import.meta.env.BASE_URL + 'brand/absher-teal-logo.png'} alt={appConfig.name} />
         </Link>
 
         <nav className="navbar-links" aria-label={tx({ ar: 'التنقل الرئيسي', en: 'Main' })}>

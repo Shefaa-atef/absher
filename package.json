@@ -11,6 +11,7 @@
     "dev:publish": "npm run dev:publish -w frontend",
     "dev:legacy-api": "npm run dev -w backend",
     "build:demo": "npm run build:demo -w frontend",
+    "build:pages": "npm run build:demo -w frontend -- --base=/absher/",
     "build:publish": "npm run build:publish -w frontend",
     "test": "node --test \"frontend/src/**/*.test.js\" supabase/tests/report.test.mjs",
     "test:db": "node --test supabase/tests/db.test.mjs"

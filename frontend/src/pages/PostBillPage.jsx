@@ -241,7 +241,7 @@ export default function PostBillPage() {
     <div className="create-experience">
       <header className="create-topbar">
         <div className="create-topbar-inner">
-          <Link to="/" aria-label={tx({ ar: 'أبشر، الرئيسية', en: 'Absher, home' })}><img src="/brand/absher-teal-logo.png" alt={tx({ ar: 'أبشر', en: 'Absher' })} /></Link>
+          <Link to="/" aria-label={tx({ ar: 'أبشر، الرئيسية', en: 'Absher, home' })}><img src={import.meta.env.BASE_URL + 'brand/absher-teal-logo.png'} alt={tx({ ar: 'أبشر', en: 'Absher' })} /></Link>
           <nav className="create-progress" aria-label={tx({ ar: 'خطوات الفاتورة', en: 'Steps' })}>
             {STEPS.map((label, index) => (
               <span className="create-progress-item" key={label.en}>
@@ -528,7 +528,7 @@ function Success({ bill, edited }) {
   return (
     <div className="create-success">
       <header className="create-success-header">
-        <Link to="/" aria-label={tx({ ar: 'أبشر، الرئيسية', en: 'Absher, home' })}><img src="/brand/absher-teal-logo.png" alt={tx({ ar: 'أبشر', en: 'Absher' })} /></Link>
+        <Link to="/" aria-label={tx({ ar: 'أبشر، الرئيسية', en: 'Absher, home' })}><img src={import.meta.env.BASE_URL + 'brand/absher-teal-logo.png'} alt={tx({ ar: 'أبشر', en: 'Absher' })} /></Link>
       </header>
       <main className="create-success-body" id="main">
         <span className="stamp-mark" aria-hidden="true"><span>{tx({ ar: 'أبشر', en: 'Absher' })}</span></span>

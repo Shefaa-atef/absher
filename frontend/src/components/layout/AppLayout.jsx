@@ -25,7 +25,7 @@ export default function AppLayout() {
         <footer className="site-footer">
           <div className="site-footer-inner">
             <Link to="/" aria-label={tx({ ar: '{name}، الرئيسية', en: '{name}, home' }, { name: appConfig.name })}>
-              <img src="/brand/absher-teal-logo.png" alt={appConfig.name} />
+              <img src={import.meta.env.BASE_URL + 'brand/absher-teal-logo.png'} alt={appConfig.name} />
             </Link>
             <p>
               {tx({

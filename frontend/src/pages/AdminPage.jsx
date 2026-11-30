@@ -56,7 +56,7 @@ export default function AdminPage() {
     <div className="admin-shell">
       <aside className="admin-nav">
         <div className="admin-brand">
-          <Link to="/" aria-label={tx({ ar: 'العودة للموقع', en: 'Back to the site' })}><img src="/brand/absher-teal-logo.png" alt={tx({ ar: 'أبشر', en: 'Absher' })} /></Link>
+          <Link to="/" aria-label={tx({ ar: 'العودة للموقع', en: 'Back to the site' })}><img src={import.meta.env.BASE_URL + 'brand/absher-teal-logo.png'} alt={tx({ ar: 'أبشر', en: 'Absher' })} /></Link>
           <span>{tx({ ar: 'الإدارة', en: 'Admin' })}</span>
         </div>
         <nav aria-label={tx({ ar: 'أقسام الإدارة', en: 'Admin sections' })}>
@@ -85,7 +85,7 @@ function AdminGate({ signedIn }) {
   return (
     <div className="admin-gate">
       <div>
-        <img src="/brand/absher-teal-logo.png" alt={tx({ ar: 'أبشر', en: 'Absher' })} />
+        <img src={import.meta.env.BASE_URL + 'brand/absher-teal-logo.png'} alt={tx({ ar: 'أبشر', en: 'Absher' })} />
         <h1><LockSimpleIcon size={24} aria-hidden="true" /> {tx({ ar: 'دخول الإدارة', en: 'Admin sign-in' })}</h1>
         <p>
           {signedIn
