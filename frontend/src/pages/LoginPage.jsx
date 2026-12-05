@@ -6,6 +6,11 @@ import { data, DEMO_ADMIN_EMAIL, DEMO_OWNER_EMAIL } from '../data/index.js';
 import BillCard from '../features/bills/components/BillCard.jsx';
 import { useI18n } from '../i18n/I18nProvider.jsx';
 
+// Enable email links once Supabase Auth has a verified SMTP sender and delivery has been tested.
+const EMAIL_LINKS_ENABLED = import.meta.env.VITE_EMAIL_LINKS_ENABLED === 'true';
+const REVIEWER_EMAIL = import.meta.env.VITE_REVIEWER_EMAIL;
+const REVIEWER_PASSWORD = import.meta.env.VITE_REVIEWER_PASSWORD;
+
 const safePath = (value, fallback) => (value?.startsWith('/') && !value.startsWith('//') ? value : fallback);
 
 const SAMPLE = {
@@ -36,22 +41,26 @@ export default function LoginPage() {
     if (user) navigate(next, { replace: true });
   }, [user, next, navigate]);
 
-  async function signIn(address) {
+  async function signIn(address, enteredPassword = '') {
     if (!/^\S+@\S+\.\S+$/.test(address.trim())) {
       setError(tx({ ar: 'اكتب بريداً إلكترونياً صحيحاً، مثل name@example.com', en: 'Enter a valid email, like name@example.com' }));
+      return;
+    }
+    if (!demo && !EMAIL_LINKS_ENABLED && !enteredPassword) {
+      setError(tx({ ar: 'أدخل كلمة المرور.', en: 'Enter your password.' }));
       return;
     }
     setError('');
     setPending(true);
     try {
-      if (!demo && password) {
-        await data.auth.signInWithPassword(address, password);
+      if (!demo && enteredPassword) {
+        await data.auth.signInWithPassword(address, enteredPassword);
         return;
       }
       const { mode } = await data.auth.signIn(address, next);
       if (mode === 'link') setSent(true);
     } catch (authError) {
-      setError(txError(authError, password ? { ar: 'تعذّر تسجيل الدخول. تحقّق من بريدك وكلمة المرور.', en: 'Couldn’t sign in. Check your email and password.' } : { ar: 'تعذّر إرسال رابط الدخول. حاول مرة أخرى.', en: 'Couldn’t send the sign-in link. Try again.' }));
+      setError(txError(authError, enteredPassword ? { ar: 'تعذّر تسجيل الدخول. تحقّق من بريدك وكلمة المرور.', en: 'Couldn’t sign in. Check your email and password.' } : { ar: 'تعذّر إرسال رابط الدخول. حاول مرة أخرى.', en: 'Couldn’t send the sign-in link. Try again.' }));
     } finally {
       setPending(false);
     }
@@ -76,7 +85,20 @@ export default function LoginPage() {
             <button type="button" className="button-secondary" onClick={() => setSent(false)}>{tx({ ar: 'استخدم بريداً آخر', en: 'Use another email' })}</button>
           </div>
         ) : (
-          <form className="auth-form" onSubmit={(event) => { event.preventDefault(); signIn(email); }} noValidate>
+          <form className="auth-form" onSubmit={(event) => { event.preventDefault(); signIn(email, password); }} noValidate>
+            {!demo && REVIEWER_EMAIL && REVIEWER_PASSWORD && (
+              <div className="demo-accounts">
+                <p>{tx({ ar: 'استخدم حساب المراجعة المشترك لتجربة النشر بفواتير وهمية فقط.', en: 'Use the shared reviewer account to try posting with fictional bills only.' })}</p>
+                <p dir="ltr"><code>{REVIEWER_EMAIL}</code></p>
+                <p dir="ltr"><code>{REVIEWER_PASSWORD}</code></p>
+                <button type="button" disabled={pending} onClick={() => signIn(REVIEWER_EMAIL, REVIEWER_PASSWORD)}>
+                  <strong>{tx({ ar: 'ادخل بحساب المراجعة', en: 'Use reviewer account' })}</strong>
+                </button>
+              </div>
+            )}
+            {!demo && !EMAIL_LINKS_ENABLED && (
+              <p className="auth-privacy">{tx({ ar: 'روابط الدخول بالبريد الإلكتروني بانتظار إعداد SMTP.', en: 'Email sign-in is pending SMTP setup.' })}</p>
+            )}
             <label>
               <span className="form-label">{tx({ ar: 'البريد الإلكتروني', en: 'Email' })}</span>
               <input
@@ -95,13 +117,13 @@ export default function LoginPage() {
             </label>
             {!demo && (
               <label>
-                <span className="form-label">{tx({ ar: 'كلمة المرور (اختياري)', en: 'Password (optional)' })}</span>
-                <input className="form-control form-control-large" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+                <span className="form-label">{tx(EMAIL_LINKS_ENABLED ? { ar: 'كلمة المرور (اختياري)', en: 'Password (optional)' } : { ar: 'كلمة المرور', en: 'Password' })}</span>
+                <input className="form-control form-control-large" type="password" autoComplete="current-password" required={!EMAIL_LINKS_ENABLED} value={password} onChange={(event) => setPassword(event.target.value)} />
               </label>
             )}
             {error && <p className="form-error" id="email-error" role="alert">{error}</p>}
             <button type="submit" className="button-primary button-large auth-submit" disabled={pending}>
-              {pending ? tx({ ar: 'لحظة…', en: 'One moment…' }) : (demo || password) ? tx({ ar: 'ادخل', en: 'Sign in' }) : tx({ ar: 'أرسل رابط الدخول', en: 'Email me a sign-in link' })}
+              {pending ? tx({ ar: 'لحظة…', en: 'One moment…' }) : (demo || password || !EMAIL_LINKS_ENABLED) ? tx({ ar: 'ادخل', en: 'Sign in' }) : tx({ ar: 'أرسل رابط الدخول', en: 'Email me a sign-in link' })}
             </button>
 
             {demo ? (
@@ -118,7 +140,7 @@ export default function LoginPage() {
                   </button>
                 </div>
               </div>
-            ) : (
+            ) : EMAIL_LINKS_ENABLED && (
               <ol className="auth-steps">
                 <li>{tx({ ar: 'اكتب بريدك', en: 'Enter your email' })}</li>
                 <li>{tx({ ar: 'افتح الرابط في الرسالة', en: 'Open the link we send' })}</li>

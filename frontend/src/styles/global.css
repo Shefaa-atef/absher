@@ -1933,6 +1933,7 @@ input[type='checkbox'] { flex: none; width: 20px; height: 20px; margin: 4px 0 0;
 .demo-accounts button:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .demo-accounts strong { color: var(--ink); }
 .demo-accounts small { color: var(--muted); font-size: 0.75rem; overflow-wrap: anywhere; }
+.demo-accounts code { overflow-wrap: anywhere; }
 
 .auth-privacy { display: flex; align-items: flex-start; gap: 8px; color: var(--muted); font-size: 0.875rem; line-height: 1.7; }
 .auth-privacy svg { flex: none; margin-block-start: 2px; color: var(--ink); }

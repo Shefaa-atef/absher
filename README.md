@@ -29,6 +29,8 @@ See [docs/EDITIONS.md](docs/EDITIONS.md) for the build-mode details.
 
 The [hosted app](https://shefaa-atef.github.io/absher/) uses the publish edition. Configure the public Supabase URL and key in `frontend/.env.local`, then run `npm run build:pages` to build for GitHub Pages.
 
+Email links are pending SMTP setup. To include a public test-only reviewer account on the sign-in page, set `VITE_REVIEWER_EMAIL` and `VITE_REVIEWER_PASSWORD` for the publish build. These values are public in the compiled site. Use a dedicated account with no admin access. Set `VITE_EMAIL_LINKS_ENABLED=true` once live email delivery is verified.
+
 ## Getting started
 
 ```powershell
