@@ -27,6 +27,8 @@ There is no chatbot.
 
 See [docs/EDITIONS.md](docs/EDITIONS.md) for the build-mode details.
 
+The [hosted app](https://shefaa-atef.github.io/absher/) uses the publish edition. Configure the public Supabase URL and key in `frontend/.env.local`, then run `npm run build:pages` to build for GitHub Pages.
+
 ## Getting started
 
 ```powershell
