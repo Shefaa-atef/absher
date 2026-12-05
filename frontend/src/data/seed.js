@@ -2,13 +2,12 @@
 // Personal details on the printed bills are masked, as real uploads must be.
 const DAY = 86400000;
 
-const isoDate = (offsetDays) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
-const ago = (days) => new Date(Date.now() - days * DAY).toISOString();
-
 export const DEMO_ADMIN_EMAIL = 'admin@absher.jo';
 export const DEMO_OWNER_EMAIL = 'abu.mohammad@example.com';
 
-export function seedState() {
+export function seedState(now = Date.now()) {
+  const isoDate = (offsetDays) => new Date(now + offsetDays * DAY).toISOString().slice(0, 10);
+  const ago = (days) => new Date(now - days * DAY).toISOString();
   const profiles = [
     { id: 'u1', email: DEMO_OWNER_EMAIL, display_name: 'أبو محمد', city: 'الزرقاء', bio: '', is_admin: false, created_at: ago(40) },
     { id: 'u2', email: 'suha@example.com', display_name: 'سهى', city: 'عمّان', bio: '', is_admin: false, created_at: ago(30) },

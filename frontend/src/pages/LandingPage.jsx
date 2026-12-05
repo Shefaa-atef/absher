@@ -2,7 +2,6 @@ import { ChartPieSliceIcon, CheckCircleIcon, PlusIcon, ShieldWarningIcon } from 
 import { Link } from 'react-router-dom';
 import { JourneySpot, MoneyFlow, OwnerPhone, PrivacyDoc, ReportsQueue } from '../components/illustrations/Illustrations.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useFeed } from '../features/bills/useFeed.js';
 import ShowcaseDeck from '../features/swipe/components/ShowcaseDeck.jsx';
 import { useI18n } from '../i18n/I18nProvider.jsx';
 
@@ -62,7 +61,6 @@ const reportKinds = [
 export default function LandingPage() {
   const { user } = useAuth();
   const { tx } = useI18n();
-  const { bills, loading, error, reload } = useFeed();
   const addBillPath = user ? '/bills/new' : '/login?next=/bills/new';
 
   return (
@@ -88,18 +86,7 @@ export default function LandingPage() {
         </div>
 
         <div className="home-deck">
-          {loading ? (
-            <div className="deck-state" aria-busy="true"><span className="loading-mark" /></div>
-          ) : error ? (
-            <div className="deck-state" role="alert">
-              <h2>{tx({ ar: 'الفواتير غير متاحة الآن', en: 'Bills aren’t available right now' })}</h2>
-              <button type="button" className="button-secondary" onClick={reload}>{tx({ ar: 'حاول مجدداً', en: 'Try again' })}</button>
-            </div>
-          ) : bills.length ? (
-            <ShowcaseDeck bills={bills} />
-          ) : (
-            <div className="deck-state"><h2>{tx({ ar: 'لا توجد فواتير منشورة بعد', en: 'No bills posted yet' })}</h2></div>
-          )}
+          <ShowcaseDeck />
         </div>
       </section>
 

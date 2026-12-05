@@ -13,9 +13,13 @@ const englishBills = {
   b10: ['Zain', 'Looking for work', 'Employers use this number to contact me after interviews. I’m worried the line will be cut before I hear back.'],
 };
 
-export function localizeDemoBill(bill, lang) {
-  const translation = lang === 'en' && appConfig.dataSource === 'local' && englishBills[bill.id];
+export function localizeSampleBill(bill, lang) {
+  const translation = lang === 'en' && englishBills[bill.id];
   if (!translation) return bill;
   const [biller_name, bio, story] = translation;
   return { ...bill, biller_name, bio, story };
+}
+
+export function localizeDemoBill(bill, lang) {
+  return appConfig.dataSource === 'local' ? localizeSampleBill(bill, lang) : bill;
 }
