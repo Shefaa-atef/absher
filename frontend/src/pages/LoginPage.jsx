@@ -26,6 +26,7 @@ export default function LoginPage() {
   const { tx, txError } = useI18n();
   const next = safePath(params.get('next'), '/me');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
@@ -43,10 +44,14 @@ export default function LoginPage() {
     setError('');
     setPending(true);
     try {
+      if (!demo && password) {
+        await data.auth.signInWithPassword(address, password);
+        return;
+      }
       const { mode } = await data.auth.signIn(address, next);
       if (mode === 'link') setSent(true);
     } catch (authError) {
-      setError(txError(authError, { ar: 'تعذّر إرسال رابط الدخول. حاول مرة أخرى.', en: 'Couldn’t send the sign-in link. Try again.' }));
+      setError(txError(authError, password ? { ar: 'تعذّر تسجيل الدخول. تحقّق من بريدك وكلمة المرور.', en: 'Couldn’t sign in. Check your email and password.' } : { ar: 'تعذّر إرسال رابط الدخول. حاول مرة أخرى.', en: 'Couldn’t send the sign-in link. Try again.' }));
     } finally {
       setPending(false);
     }
@@ -88,9 +93,15 @@ export default function LoginPage() {
                 required
               />
             </label>
+            {!demo && (
+              <label>
+                <span className="form-label">{tx({ ar: 'كلمة المرور (اختياري)', en: 'Password (optional)' })}</span>
+                <input className="form-control form-control-large" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+              </label>
+            )}
             {error && <p className="form-error" id="email-error" role="alert">{error}</p>}
             <button type="submit" className="button-primary button-large auth-submit" disabled={pending}>
-              {pending ? tx({ ar: 'لحظة…', en: 'One moment…' }) : demo ? tx({ ar: 'ادخل', en: 'Sign in' }) : tx({ ar: 'أرسل رابط الدخول', en: 'Email me a sign-in link' })}
+              {pending ? tx({ ar: 'لحظة…', en: 'One moment…' }) : (demo || password) ? tx({ ar: 'ادخل', en: 'Sign in' }) : tx({ ar: 'أرسل رابط الدخول', en: 'Email me a sign-in link' })}
             </button>
 
             {demo ? (

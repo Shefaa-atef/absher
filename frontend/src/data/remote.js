@@ -99,6 +99,10 @@ export const remote = {
       });
       return () => data.subscription.unsubscribe();
     },
+    async signInWithPassword(email, password) {
+      const { error } = await sb().auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw error;
+    },
     async signIn(email, nextPath = '/me') {
       const { error } = await sb().auth.signInWithOtp({
         email: email.trim(),

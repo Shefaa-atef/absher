@@ -98,6 +98,11 @@ function MyBills() {
   const [busyId, setBusyId] = useState(null);
 
   async function move(bill, action) {
+    if (action.to === 'withdrawn' && !window.confirm(tx({
+      ar: 'هل تريد إخفاء هذه الفاتورة عن الزوار؟ يمكنك نشرها مجدداً من فواتيري.',
+      en: 'Hide this bill from visitors? You can publish it again from My bills.',
+    }))) return;
+
     setBusyId(bill.id);
     try {
       await data.bills.setStatus(bill.id, action.to);

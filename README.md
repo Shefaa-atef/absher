@@ -70,3 +70,7 @@ npm run test:db
 - [docs/CUTOVER.md](docs/CUTOVER.md): switching from the Express API, rollback, release checks
 - [docs/EDITIONS.md](docs/EDITIONS.md): demo and publish build modes
 - [docs/RENAMING.md](docs/RENAMING.md): changing the app name
+
+## Contributors
+
+Aya built the Supabase bill-processing prototype and password sign-in helper, and the owner-side bill removal confirmation. The submission build uses her password sign-in approach for existing accounts and adapts the confirmation for taking bills down.
