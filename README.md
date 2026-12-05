@@ -73,4 +73,4 @@ npm run test:db
 
 ## Contributors
 
-Aya built the Supabase bill-processing prototype and password sign-in helper, and the owner-side bill removal confirmation. The submission build uses her password sign-in approach for existing accounts and adapts the confirmation for taking bills down.
+Aya built the original Bills database in Supabase, the bill-processing prototype, the password sign-in helper, and the owner-side bill removal confirmation. The submission migrates her existing database in place. The submission build uses her password sign-in approach for existing accounts and adapts the confirmation for taking bills down.
