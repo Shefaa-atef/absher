@@ -104,9 +104,12 @@ export const remote = {
       if (error) throw error;
     },
     async signIn(email, nextPath = '/me') {
+      // Static hosts must return to the app entry so the auth client can read the callback.
+      const base = import.meta.env.BASE_URL;
+      const redirect = new URL(base === '/' ? nextPath : base, window.location.origin);
       const { error } = await sb().auth.signInWithOtp({
         email: email.trim(),
-        options: { emailRedirectTo: new URL(nextPath, window.location.origin).toString() },
+        options: { emailRedirectTo: redirect.toString() },
       });
       if (error) throw error;
       return { mode: 'link' };
