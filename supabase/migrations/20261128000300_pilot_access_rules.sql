@@ -30,6 +30,17 @@ drop policy if exists "bills: read open or own" on public.bills;
 drop policy if exists "bills: anyone reads open" on public.bills;
 drop policy if exists "swipes: read own" on public.swipes;
 drop policy if exists "payments: read as payer or bill owner" on public.payments;
+-- Policies present in the hosted pilot before the cutover.
+drop policy if exists "bills: insert own" on public.bills;
+drop policy if exists "bills: update own" on public.bills;
+drop policy if exists "profiles: insert own" on public.profiles;
+drop policy if exists "profiles: update own" on public.profiles;
+drop policy if exists "swipes: update own" on public.swipes;
+drop policy if exists "swipes: upsert own" on public.swipes;
+drop policy if exists "notifications: update own" on public.notifications;
+drop policy if exists "bill-proofs: read own folder" on storage.objects;
+drop policy if exists "bill-proofs: upload own folder" on storage.objects;
+
 
 -- ---------------------------------------------------------------------------
 -- Admin check. Reads the database, never a flag sent by the client.
